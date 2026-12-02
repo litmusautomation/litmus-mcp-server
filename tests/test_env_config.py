@@ -159,6 +159,32 @@ class TestGetEnvVarsExistingFile:
         assert len(env_vars) == 1
 
 
+class TestEnvValueRoundTrip:
+
+    def test_special_characters_survive_write_and_reload(self, tmp_path, monkeypatch):
+        """Names like 'Edge (prod)' must be stored quoted and read back verbatim."""
+        from env_config import mcp_env_updater
+
+        env_path = tmp_path / ".env"
+        env_path.write_text("A=1\n")
+        monkeypatch.setattr("env_config.dotenv.find_dotenv", lambda _f: str(env_path))
+        monkeypatch.setenv("X", "expanded")
+        tricky = {
+            "EDGE_INSTANCE_1_NAME": "My Edge (prod) #1",
+            "EDGE_INSTANCE_1_SECRET": "p$a\\ss\"w'o${X}rd",
+        }
+        for k in ("A", *tricky):
+            monkeypatch.delenv(k, raising=False)
+        for k, v in tricky.items():
+            mcp_env_updater(k, v)
+
+        env_vars, _ = _get_env_vars(".env", override=True)
+        for k, v in tricky.items():
+            assert env_vars[k] == v
+            assert os.environ[k] == v
+        assert env_vars["A"] == "1"
+
+
 # ── activate_edge_instance: standalone LEM preservation ───────────────────
 
 

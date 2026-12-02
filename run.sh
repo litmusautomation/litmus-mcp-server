@@ -1,8 +1,12 @@
 #!/bin/bash
 set -e
 
-if [ -f .env ]; then
-    source .env
+# .env is parsed by python-dotenv, not bash; only LITMUS_CLI_PATH is needed here.
+if [ -z "${LITMUS_CLI_PATH:-}" ] && [ -f .env ]; then
+    ENV_CLI_PATH=$(sed -n 's/^LITMUS_CLI_PATH=//p' .env | tail -1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")
+    if [ -n "$ENV_CLI_PATH" ]; then
+        export LITMUS_CLI_PATH="$ENV_CLI_PATH"
+    fi
 fi
 
 # Bootstrap the litmus-cli binary for local (non-Docker) runs, pinned to
