@@ -75,7 +75,7 @@ def mcp_env_loader():
 
     dotenv_path = os.path.join(BASE_DIR, ".env")
     if os.path.exists(dotenv_path):
-        dotenv.load_dotenv(dotenv_path, override=True)
+        dotenv.load_dotenv(dotenv_path, override=True, interpolate=False)
     else:
         logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
         logging.info(
@@ -100,16 +100,29 @@ def _get_env_vars(env_file, override):
         with open(".env", "w") as f:
             f.write("ENV=Initiate")
         path_to_env = dotenv.find_dotenv(env_file)
-    dotenv.load_dotenv(path_to_env or env_file, override=override)
+    dotenv.load_dotenv(path_to_env or env_file, override=override, interpolate=False)
     env_vars = {}
 
     if os.path.exists(path_to_env):
-        with open(path_to_env) as file:
-            for line in file:
-                if "=" in line:
-                    k, v = line.strip().split("=", 1)
-                    env_vars[k] = v
+        env_vars = {
+            k: v
+            for k, v in dotenv.dotenv_values(path_to_env, interpolate=False).items()
+            if v is not None
+        }
     return env_vars, path_to_env
+
+
+def _format_env_line(key: str, value) -> str:
+    """Render one .env line, double-quoted so spaces, parens, # etc. survive a reload."""
+    escaped = (
+        str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    )
+    return f'{key}="{escaped}"\n'
+
+
+def _write_env_vars(path_to_env: str, env_vars: dict):
+    with open(path_to_env, "w") as file:
+        file.writelines(_format_env_line(k, v) for k, v in env_vars.items())
 
 
 def get_current_mcp_env(env_file: str = ".env"):
@@ -120,8 +133,7 @@ def mcp_env_remover(key: str, env_file: str = ".env"):
     env_vars, path_to_env = _get_env_vars(env_file, override=True)
 
     env_vars.pop(key, None)
-    with open(path_to_env, "w") as file:
-        file.writelines(f"{k}={v}\n" for k, v in env_vars.items())
+    _write_env_vars(path_to_env, env_vars)
 
     print(f"Removed {key} in {env_file}")
 
@@ -129,9 +141,7 @@ def mcp_env_remover(key: str, env_file: str = ".env"):
 def mcp_env_updater(key: str, value: str | bool, env_file: str = ".env"):
     env_vars, path_to_env = _get_env_vars(env_file, override=True)
     env_vars[key] = value
-
-    with open(path_to_env, "w") as file:
-        file.writelines(f"{k}={v}\n" for k, v in env_vars.items())
+    _write_env_vars(path_to_env, env_vars)
 
     print(f"Updated {key} in {env_file}")
 
