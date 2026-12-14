@@ -83,6 +83,13 @@ logger = logging.getLogger("web_client")
 mcp_env_loader()
 
 
+def _root_error(exc: BaseException) -> BaseException:
+    """Return the first leaf exception of nested exception groups."""
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        exc = exc.exceptions[0]
+    return exc
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("MCP client initialised (per-query connections)")
@@ -203,6 +210,8 @@ async def api_models(provider: str):
                 }
                 for m in model_list
                 if "gemini" in (m.name or "").lower()
+                and "generateContent" in (m.supported_actions or [])
+                and not any(k in m.name for k in ("image", "banana", "tts", "transcribe"))
             ]
             return JSONResponse({"models": models})
         except Exception as e:
@@ -936,7 +945,7 @@ async def chat_post(request: Request):
                     yield chunk
             except Exception as e:
                 logger.exception(f"Streaming error: {e}")
-                error_msg = f"\n[Error: {e}]"
+                error_msg = f"\n[Error: {_root_error(e)}]"
                 full_response += error_msg
                 yield error_msg
             finally:
@@ -960,7 +969,7 @@ async def chat_post(request: Request):
                     yield chunk
             except Exception as e:
                 logger.exception(f"Gemini streaming error: {e}")
-                error_msg = f"\n[Error: {e}]"
+                error_msg = f"\n[Error: {_root_error(e)}]"
                 full_response += error_msg
                 yield error_msg
             finally:
@@ -984,7 +993,7 @@ async def chat_post(request: Request):
                 yield full_response
             except Exception as e:
                 logger.exception(f"OpenAI error: {e}")
-                full_response = f"Error: {e}"
+                full_response = f"Error: {_root_error(e)}"
                 yield full_response
             finally:
                 update_conversation_history(session_id, query, full_response)

@@ -141,7 +141,8 @@
 (function () {
     const _initModelId  = {{ current_model_id | tojson }};
     const _initProvider = {{ model | tojson }};
-    const FALLBACK_ID   = _initProvider === 'anthropic' ? 'claude-sonnet-4-6' : 'gpt-4.1';
+    const FALLBACK_IDS  = { anthropic: 'claude-sonnet-5-5', openai: 'gpt-6.2-sol', gemini: 'gemini-3.8-flash' };
+    const FALLBACK_ID   = FALLBACK_IDS[_initProvider] || FALLBACK_IDS.openai;
 
     let currentModelId  = _initModelId || FALLBACK_ID;
     let currentProvider = _initProvider;
@@ -168,7 +169,7 @@
 
     async function loadModels() {
         listEl.innerHTML = '<div class="chat-model-loading">Loading…</div>';
-        const providers = ['anthropic', 'openai'];
+        const providers = ['anthropic', 'openai', 'gemini'];
         const results   = await Promise.allSettled(
             providers.map(p => fetch('/api/models?provider=' + p).then(r => r.json()))
         );
