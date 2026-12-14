@@ -1,6 +1,6 @@
 {
   "name": "litmus-mcp-desktop-extension",
-  "version": "1.4.5",
+  "version": "1.5.0",
   "description": "Claude Desktop extension bridging stdio to a Litmus MCP Server over streamable HTTP",
   "license": "MIT",
   "private": true,
