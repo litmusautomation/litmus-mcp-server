@@ -1,3 +1,4 @@
+import json
 import os
 from collections.abc import Iterable
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -58,15 +59,70 @@ _CREDENTIAL_KEYS = (
 )
 
 
+_DEFAULT_MODEL_IDS = {
+    "anthropic": "claude-sonnet-5-5",
+    "gemini": "gemini-3.8-flash",
+    "openai": "gpt-6.2-sol",
+}
+
+
+def _model_provider(model_id: str) -> str:
+    if model_id.startswith("claude"):
+        return "anthropic"
+    if model_id.startswith(("gemini", "models/gemini")):
+        return "gemini"
+    return "openai"
+
+
 def _get_model_id(provider: str) -> str:
+    """Return PREFERRED_MODEL_ID if it belongs to provider, else provider's default."""
     preferred = os.environ.get("PREFERRED_MODEL_ID", "")
-    if preferred:
+    if preferred and _model_provider(preferred) == provider:
         return preferred
-    if provider == "anthropic":
-        return "claude-sonnet-4-6"
-    if provider == "gemini":
-        return "gemini-2.0-flash"
-    return "gpt-4.1"
+    return _DEFAULT_MODEL_IDS.get(provider, _DEFAULT_MODEL_IDS["openai"])
+
+
+def _gemini_text_step(role: str, text: str) -> dict:
+    """Return an Interactions user_input or model_output step holding text."""
+    kind = "model_output" if role == "assistant" else "user_input"
+    return {"type": kind, "content": [{"type": "text", "text": text}]}
+
+
+def _apply_gemini_event(turn: dict[int, dict], event) -> list[str]:
+    """Fold one Interactions stream event into turn (steps by index).
+
+    Returns the user-visible text the event carried.
+    """
+    kind = event.event_type
+    if kind == "error":
+        raise RuntimeError(f"Gemini error: {event.error}")
+    if kind == "step.start":
+        step = event.step.model_dump(mode="json", exclude_none=True, by_alias=True)
+        turn[event.index] = step
+        if step.get("type") != "model_output":
+            return []
+        return [c["text"] for c in step.get("content", []) if c.get("text")]
+    if kind == "step.delta":
+        step = turn.setdefault(event.index, {})
+        delta = event.delta
+        if delta.type == "text":
+            content = step.setdefault("content", [])
+            if content and content[-1].get("type") == "text":
+                content[-1]["text"] += delta.text
+            else:
+                content.append({"type": "text", "text": delta.text})
+            return [delta.text]
+        if delta.type == "thought_signature":
+            step["signature"] = delta.signature
+        elif delta.type == "arguments_delta":
+            step["_arguments"] = step.get("_arguments", "") + (delta.arguments or "")
+        return []
+    if kind == "step.stop":
+        step = turn.get(event.index, {})
+        if "_arguments" in step:
+            raw = step.pop("_arguments")
+            step["arguments"] = json.loads(raw) if raw else step.get("arguments", {})
+    return []
 
 
 _system_prompt = (
@@ -268,84 +324,74 @@ class MCPClient:
     async def process_streaming_query_gemini(
         self, query: str, conversation_history=None, max_tokens: int = 4096
     ):
-        """
-        Stream a Gemini response, handling tool calls mid-stream.
+        """Stream a Gemini response through the Interactions API, running tool calls.
 
-        Yields plain text chunks and \\n[Tool: <name>]\\n sentinel lines.
+        Stateless (store=False): the full step timeline is resent each turn, so
+        nothing is retained by Google between requests.
+
+        query: the user message. conversation_history: prior user/assistant text turns.
+        Yields text chunks and \\n[Tool: <name>]\\n sentinel lines.
         """
         from google import genai
-        from google.genai import types
 
         self.model_used = _gemini_display_name
+        client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", ""))
 
-        api_key = os.environ.get("GEMINI_API_KEY", "")
-        client = genai.Client(api_key=api_key)
-
-        contents = []
-        if conversation_history:
-            for msg in conversation_history:
-                role = "model" if msg["role"] == "assistant" else "user"
-                contents.append(
-                    types.Content(role=role, parts=[types.Part(text=msg["content"])])
-                )
-        contents.append(types.Content(role="user", parts=[types.Part(text=query)]))
+        steps = [
+            _gemini_text_step(msg["role"], msg["content"])
+            for msg in conversation_history or []
+        ]
+        steps.append(_gemini_text_step("user", query))
 
         async with self._open_session() as session:
             tools_resp = await session.list_tools()
-            function_declarations = [
-                types.FunctionDeclaration(
-                    name=t.name,
-                    description=t.description or "",
-                    parameters=t.inputSchema,
-                )
+            tools = [
+                {
+                    "type": "function",
+                    "name": t.name,
+                    "description": t.description or "",
+                    "parameters": t.inputSchema,
+                }
                 for t in tools_resp.tools
             ]
-            gemini_tools = [types.Tool(function_declarations=function_declarations)]
 
             while True:
-                function_calls = []
-                assistant_parts = []
-
-                async for chunk in await client.aio.models.generate_content_stream(
+                stream = await client.aio.interactions.create(
                     model=_get_model_id("gemini"),
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=_system_prompt,
-                        tools=gemini_tools,
-                        max_output_tokens=max_tokens,
-                    ),
-                ):
-                    if not chunk.candidates:
-                        continue
-                    for part in chunk.candidates[0].content.parts:
-                        if part.text:
-                            assistant_parts.append(part)
-                            yield part.text
-                        elif part.function_call:
-                            assistant_parts.append(part)
-                            function_calls.append(part.function_call)
+                    input=steps,
+                    system_instruction=_system_prompt,
+                    tools=tools,
+                    generation_config={"max_output_tokens": max_tokens},
+                    store=False,
+                    stream=True,
+                )
+                turn: dict[int, dict] = {}
+                async for event in stream:
+                    for text in _apply_gemini_event(turn, event):
+                        yield text
 
-                if not function_calls:
+                new_steps = [turn[i] for i in sorted(turn)]
+                steps.extend(new_steps)
+                calls = [s for s in new_steps if s.get("type") == "function_call"]
+                if not calls:
                     break
 
-                contents.append(types.Content(role="model", parts=assistant_parts))
-
-                response_parts = []
-                for fc in function_calls:
-                    yield f"\n[Tool: {fc.name}]\n"
-                    tool_args = dict(fc.args) if fc.args else {}
-                    result = await session.call_tool(fc.name, tool_args)
-                    result_text = "\n".join(
-                        rc.text for rc in result.content if hasattr(rc, "text")
+                for call in calls:
+                    yield f"\n[Tool: {call['name']}]\n"
+                    result = await session.call_tool(
+                        call["name"], call.get("arguments") or {}
                     )
-                    response_parts.append(
-                        types.Part.from_function_response(
-                            name=fc.name,
-                            response={"result": result_text},
-                        )
+                    steps.append(
+                        {
+                            "type": "function_result",
+                            "call_id": call["id"],
+                            "name": call["name"],
+                            "result": "\n".join(
+                                rc.text for rc in result.content if hasattr(rc, "text")
+                            ),
+                            "is_error": bool(result.isError),
+                        }
                     )
-
-                contents.append(types.Content(role="user", parts=response_parts))
 
     async def cleanup(self):
         pass  # No persistent resources; kept for interface compatibility

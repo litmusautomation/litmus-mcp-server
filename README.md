@@ -415,7 +415,7 @@ Notes:
 
 ## Available Tools
 
-62 tools across 13 categories. Tools accept structured arguments and return JSON.
+62 tools across 14 categories. Tools accept structured arguments and return JSON.
 
 | Category                  | Function Name                          | Description |
 |---------------------------|----------------------------------------|-------------|
@@ -478,7 +478,7 @@ Notes:
 |                           | `lem_get_system_time`                  | LEM server clock; useful when comparing edge timestamps. |
 | **LEM Bridge** ***        | `lem_bridge_list_devicehub_devices`    | List devicehub devices on a specific edge by tunneling through LEM (no active-instance switch). |
 |                           | `lem_bridge_get_le_info`               | Identity info (friendly name, cloud activation) for an edge via the LEM bridge. |
-| **SDK Fallback (CLI)** ****| `litmus_sdk_discover`                 | Browse the full generated SDK catalog (~550 functions) by dotted-path prefix. |
+| **SDK Fallback (CLI)** ****| `litmus_sdk_discover`                 | Browse the full generated SDK catalog (~1250 API operations) by dotted-path prefix. |
 |                           | `litmus_sdk_read`                      | Invoke a read-only SDK function (Get/List/Browse/...) by dotted path. |
 |                           | `litmus_sdk_write`                     | Invoke a state-changing SDK function by dotted path. Approval-gated; potentially destructive. |
 

@@ -2,7 +2,7 @@
 Generic SDK fallback tools backed by the standalone `litmus-cli` Go binary.
 
 The curated tools in the other modules cover the common workflows. These
-expose the full generated SDK surface (~550 functions) for everything else:
+expose the full generated SDK surface (~1250 API operations) for everything else:
 
   - litmus_sdk_discover  ->  `litmus-cli list [prefix]`
   - litmus_sdk_read      ->  `litmus-cli run <dotted.path>` (read-only functions)
@@ -588,8 +588,8 @@ TOOLS = [
         "name": "litmus_sdk_discover",
         "category": "sdk.fallback",
         "description": (
-            "Browses the full Litmus SDK / litmus-cli function catalog (~550 "
-            "functions). Use this for any request phrased in terms of the SDK, "
+            "Browses the full Litmus SDK / litmus-cli function catalog (~1250 API "
+            "operations). Use this for any request phrased in terms of the SDK, "
             "the CLI, litmus-cli, or a Litmus function or endpoint that the "
             "dedicated tools do not cover; those names all refer to this same "
             "catalog. Litmus "
