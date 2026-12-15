@@ -70,11 +70,11 @@ def _cli(analytics=None, tags=None, instances=None, fail=()):
     async def fake(request, function, args):
         if function in fail:
             raise RuntimeError(f"{function} unavailable")
-        if function == "le.analytics.GetTopics":
+        if function == "litmus-edge.analytics.GetTopics":
             return ANALYTICS if analytics is None else analytics
-        if function == "le.devicehub.ListAllTags":
+        if function == "litmus-edge.devicehub.ListAllTags":
             return TAG_PAGE if tags is None else tags
-        if function == "le.digitaltwins.ListAllInstances":
+        if function == "litmus-edge.digitaltwins.ListAllInstances":
             return INSTANCES if instances is None else instances
         raise AssertionError(f"unexpected function {function}")
 
@@ -152,7 +152,7 @@ def test_pagination_reports_next_offset():
 
 def test_one_unavailable_component_does_not_hide_the_others():
     """Analytics GetTopics needs LE 4.0.x+, so older firmware must degrade."""
-    with _cli(fail=("le.analytics.GetTopics",)):
+    with _cli(fail=("litmus-edge.analytics.GetTopics",)):
         payload = parse(run(list_nats_topics(FakeRequest(), {})))
 
     assert payload["success"] is True
@@ -167,9 +167,9 @@ def test_one_unavailable_component_does_not_hide_the_others():
 
 def test_all_sources_failing_is_an_error_not_an_empty_list():
     failures = (
-        "le.analytics.GetTopics",
-        "le.devicehub.ListAllTags",
-        "le.digitaltwins.ListAllInstances",
+        "litmus-edge.analytics.GetTopics",
+        "litmus-edge.devicehub.ListAllTags",
+        "litmus-edge.digitaltwins.ListAllInstances",
     )
     with _cli(fail=failures):
         payload = parse(run(list_nats_topics(FakeRequest(), {})))

@@ -218,8 +218,8 @@ async def create_digital_twin_instance_tool(
 # pydantic validation.
 
 _ATTRIBUTE_FUNCTIONS = {
-    "static": ("le.digitaltwins.ListStaticAttributes", "static_attributes"),
-    "dynamic": ("le.digitaltwins.ListDynamicAttributes", "dynamic_attributes"),
+    "static": ("litmus-edge.digitaltwins.ListStaticAttributes", "static_attributes"),
+    "dynamic": ("litmus-edge.digitaltwins.ListDynamicAttributes", "dynamic_attributes"),
 }
 
 _INSTANCE_FANOUT_CONCURRENCY = 4
@@ -227,7 +227,7 @@ _INSTANCE_FANOUT_CONCURRENCY = 4
 
 async def _cli_list_instances(request: Request) -> list[dict]:
     instances = (
-        await run_cli_function(request, "le.digitaltwins.ListAllInstances", {}) or []
+        await run_cli_function(request, "litmus-edge.digitaltwins.ListAllInstances", {}) or []
     )
     return [i for i in instances if isinstance(i, dict)]
 
@@ -391,7 +391,7 @@ async def list_transformations_tool(
 
         transformations = (
             await run_cli_function(
-                request, "le.digitaltwins.ListTransformations", {"modelID": model_id}
+                request, "litmus-edge.digitaltwins.ListTransformations", {"modelID": model_id}
             )
             or []
         )

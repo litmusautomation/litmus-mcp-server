@@ -41,6 +41,11 @@
         "UNS_URL": "${user_config.uns_url}",
         "UNS_USERNAME": "${user_config.uns_username}",
         "UNS_PASSWORD": "${user_config.uns_password}",
+        "CATALOG_URL": "${user_config.catalog_url}",
+        "CATALOG_TOKEN": "${user_config.catalog_token}",
+        "CATALOG_AGENT_URL": "${user_config.catalog_agent_url}",
+        "CATALOG_AGENT_USERNAME": "${user_config.catalog_agent_username}",
+        "CATALOG_AGENT_PASSWORD": "${user_config.catalog_agent_password}",
         "VALIDATE_CERTIFICATE": "${user_config.validate_certificate}",
         "LITMUS_ALLOW_INSECURE_HTTP": "${user_config.allow_insecure_http}"
       }
@@ -120,7 +125,7 @@
     "uns_url": {
       "type": "string",
       "title": "Litmus Unify URL (optional)",
-      "description": "Base URL of a Litmus Unify instance, e.g. https://unify.example.com. Only needed to reach the unify.* SDK functions, which authenticate separately from Litmus Edge; leave empty to skip."
+      "description": "Base URL of a Litmus Unify instance, e.g. https://unify.example.com. Only needed to reach the litmus-unify.* SDK functions, which authenticate separately from Litmus Edge; leave empty to skip."
     },
     "uns_username": {
       "type": "string",
@@ -131,6 +136,33 @@
       "type": "string",
       "title": "Litmus Unify Password (optional)",
       "description": "Required when Litmus Unify URL is set",
+      "sensitive": true
+    },
+    "catalog_url": {
+      "type": "string",
+      "title": "Litmus Data Catalog URL (optional)",
+      "description": "Base URL of a Litmus Data Catalog, e.g. https://catalog.example.com. Only needed to reach the litmus-data-catalog.* SDK functions, which authenticate separately from Litmus Edge; leave empty to skip."
+    },
+    "catalog_token": {
+      "type": "string",
+      "title": "Litmus Data Catalog Access Token (optional)",
+      "description": "Personal access token from Settings > Access Tokens in the catalog. Required when Litmus Data Catalog URL is set",
+      "sensitive": true
+    },
+    "catalog_agent_url": {
+      "type": "string",
+      "title": "Litmus Catalog Agent URL (optional)",
+      "description": "Base URL of a Litmus Catalog Agent, e.g. https://agent.plant1.local. Only needed to reach the litmus-data-catalog.agent.* SDK functions; leave empty to skip."
+    },
+    "catalog_agent_username": {
+      "type": "string",
+      "title": "Litmus Catalog Agent Username (optional)",
+      "description": "Required when Litmus Catalog Agent URL is set"
+    },
+    "catalog_agent_password": {
+      "type": "string",
+      "title": "Litmus Catalog Agent Password (optional)",
+      "description": "Required when Litmus Catalog Agent URL is set",
       "sensitive": true
     },
     "validate_certificate": {

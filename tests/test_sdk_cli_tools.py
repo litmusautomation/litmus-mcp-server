@@ -109,7 +109,7 @@ def test_write_rejected_without_user_approval():
     with pytest.raises(McpError, match="explicit user approval"):
         run(
             write_litmus_sdk_function(
-                FakeRequest(EDGE_HEADERS), {"function": "le.devicehub.DeleteDevice"}
+                FakeRequest(EDGE_HEADERS), {"function": "litmus-edge.devicehub.DeleteDevice"}
             )
         )
 
@@ -119,7 +119,7 @@ def test_write_rejected_when_user_approved_false():
         run(
             write_litmus_sdk_function(
                 FakeRequest(EDGE_HEADERS),
-                {"function": "le.devicehub.DeleteDevice", "user_approved": False},
+                {"function": "litmus-edge.devicehub.DeleteDevice", "user_approved": False},
             )
         )
 
@@ -137,7 +137,7 @@ def test_write_rejected_when_args_not_object():
             write_litmus_sdk_function(
                 FakeRequest(EDGE_HEADERS),
                 {
-                    "function": "le.devicehub.DeleteDevice",
+                    "function": "litmus-edge.devicehub.DeleteDevice",
                     "user_approved": True,
                     "args": "not-a-dict",
                 },
@@ -149,14 +149,16 @@ def test_write_rejected_when_args_not_object():
 
 
 def test_read_verb_classification():
-    assert _is_read_function("le.devicehub.ListDevices")
-    assert _is_read_function("lem.GetCompanyProjects")
-    assert _is_read_function("le.devicehub.BrowseTags")
-    assert not _is_read_function("le.devicehub.DeleteDevice")
-    assert not _is_read_function("le.devicehub.CartAddItems")
-    assert not _is_read_function("le.system.Version")
+    assert _is_read_function("litmus-edge.devicehub.ListDevices")
+    assert _is_read_function("litmus-edge-manager.GetCompanyProjects")
+    assert _is_read_function("litmus-edge.devicehub.BrowseTags")
+    assert _is_read_function("litmus-data-catalog.KGAssetLineage")
+    assert not _is_read_function("litmus-data-catalog.agent.PreviewSource")
+    assert not _is_read_function("litmus-edge.devicehub.DeleteDevice")
+    assert not _is_read_function("litmus-edge.devicehub.CartAddItems")
+    assert not _is_read_function("litmus-edge.system.Version")
     # Verb must be a full word prefix: "Getaway" is not a Get* function.
-    assert not _is_read_function("le.system.Getaway")
+    assert not _is_read_function("litmus-edge.system.Getaway")
 
 
 def test_read_runs_read_only_function_without_approval():
@@ -164,10 +166,10 @@ def test_read_runs_read_only_function_without_approval():
     with patch("tools.sdk_cli_tools._run_cli", mock):
         result = run(
             read_litmus_sdk_function(
-                FakeRequest(EDGE_HEADERS), {"function": "le.devicehub.ListDevices"}
+                FakeRequest(EDGE_HEADERS), {"function": "litmus-edge.devicehub.ListDevices"}
             )
         )
-    assert mock.call_args.args[0] == ["run", "le.devicehub.ListDevices"]
+    assert mock.call_args.args[0] == ["run", "litmus-edge.devicehub.ListDevices"]
     payload = json.loads(result[0].text)
     assert payload["success"] is True
 
@@ -176,7 +178,7 @@ def test_read_rejects_write_function():
     with pytest.raises(McpError, match="not a read-only SDK function"):
         run(
             read_litmus_sdk_function(
-                FakeRequest(EDGE_HEADERS), {"function": "le.devicehub.DeleteDevice"}
+                FakeRequest(EDGE_HEADERS), {"function": "litmus-edge.devicehub.DeleteDevice"}
             )
         )
 
@@ -186,7 +188,7 @@ def test_write_rejects_read_function():
         run(
             write_litmus_sdk_function(
                 FakeRequest(EDGE_HEADERS),
-                {"function": "le.devicehub.ListDevices", "user_approved": True},
+                {"function": "litmus-edge.devicehub.ListDevices", "user_approved": True},
             )
         )
 
@@ -201,14 +203,14 @@ def test_approved_write_invokes_run_with_json_args():
             write_litmus_sdk_function(
                 FakeRequest(EDGE_HEADERS),
                 {
-                    "function": "le.devicehub.DeleteDevice",
+                    "function": "litmus-edge.devicehub.DeleteDevice",
                     "args": {"deviceID": "dev-1"},
                     "user_approved": True,
                 },
             )
         )
     argv = mock.call_args.args[0]
-    assert argv[:2] == ["run", "le.devicehub.DeleteDevice"]
+    assert argv[:2] == ["run", "litmus-edge.devicehub.DeleteDevice"]
     assert argv[2] == "--args"
     assert json.loads(argv[3]) == {"deviceID": "dev-1"}
     payload = json.loads(result[0].text)
@@ -222,10 +224,10 @@ def test_approved_write_without_args_omits_args_flag():
         run(
             write_litmus_sdk_function(
                 FakeRequest(EDGE_HEADERS),
-                {"function": "le.system.Version", "user_approved": True},
+                {"function": "litmus-edge.system.Version", "user_approved": True},
             )
         )
-    assert mock.call_args.args[0] == ["run", "le.system.Version"]
+    assert mock.call_args.args[0] == ["run", "litmus-edge.system.Version"]
 
 
 def test_write_nonzero_exit_returns_error_response():
@@ -247,42 +249,47 @@ def test_write_nonzero_exit_returns_error_response():
 
 
 def test_discover_lists_with_prefix():
-    mock = AsyncMock(return_value=(0, "le.devicehub.ListDevices()\n", ""))
+    mock = AsyncMock(return_value=(0, "litmus-edge.devicehub.ListDevices()\n", ""))
     with patch("tools.sdk_cli_tools._run_cli", mock):
         result = run(
             discover_litmus_sdk_functions(
-                FakeRequest(EDGE_HEADERS), {"prefix": "le.devicehub"}
+                FakeRequest(EDGE_HEADERS), {"prefix": "litmus-edge.devicehub"}
             )
         )
-    assert mock.call_args.args[0] == ["list", "le.devicehub"]
+    assert mock.call_args.args[0] == ["list", "litmus-edge.devicehub"]
     payload = json.loads(result[0].text)
     assert payload["success"] is True
-    assert "le.devicehub.ListDevices" in payload["functions"]
+    assert "litmus-edge.devicehub.ListDevices" in payload["functions"]
 
 
 def test_discover_without_prefix_lists_all():
-    mock = AsyncMock(return_value=(0, "le.analytics.GetTopics()\n", ""))
+    mock = AsyncMock(return_value=(0, "litmus-edge.analytics.GetTopics()\n", ""))
     with patch("tools.sdk_cli_tools._run_cli", mock):
         run(discover_litmus_sdk_functions(FakeRequest(EDGE_HEADERS), {}))
     assert mock.call_args.args[0] == ["list"]
 
 
-# ------------------------------------------------------------- unify namespace
+# --------------------------------------------------------- gated products
 #
-# The CLI catalog always contains the 40 unify.* functions, but they need a
-# Litmus Unify connection that most deployments do not have. Advertising them
-# unconditionally spends a client's tool call on a config error it cannot act
-# on, so the group is hidden unless UNS_URL is present.
+# Unify, Data Catalog and Catalog Agent authenticate separately from Litmus
+# Edge, so their groups are hidden unless the connection carries credentials.
 
 CATALOG = (
-    "le.devicehub\n"
-    "  le.devicehub.ListDevices()\n"
-    "  le.devicehub.CreateDevice(name)\n"
-    "unify\n"
-    "  unify.CreateAccount(username, acType)\n"
-    "  unify.DeleteAccount(accountID)\n"
-    "lem\n"
-    "  lem.ListDevices()\n"
+    "litmus-data-catalog\n"
+    "  litmus-data-catalog.ListDomains()\n"
+    "\n"
+    "litmus-data-catalog.agent\n"
+    "  litmus-data-catalog.agent.ListSources()\n"
+    "\n"
+    "litmus-edge.devicehub\n"
+    "  litmus-edge.devicehub.ListDevices()\n"
+    "  litmus-edge.devicehub.CreateDevice(name)\n"
+    "\n"
+    "litmus-edge-manager\n"
+    "  litmus-edge-manager.ListDevices()\n"
+    "\n"
+    "litmus-unify\n"
+    "  litmus-unify.CreateAccount(username, acType)\n"
 )
 
 UNIFY_HEADERS = {
@@ -292,45 +299,55 @@ UNIFY_HEADERS = {
     "UNS_PASSWORD": "uns-pass",
 }
 
+CATALOG_HEADERS = {
+    **EDGE_HEADERS,
+    "CATALOG_URL": "https://catalog.example.com",
+    "CATALOG_TOKEN": "pat",
+}
 
-def test_env_forwards_unify_headers():
-    env = _build_cli_env(FakeRequest(UNIFY_HEADERS))
-    assert env["UNS_URL"] == "https://unify.example.com"
-    assert env["UNS_USERNAME"] == "uns-user"
+
+def _discover(headers, prefix=None, listing=CATALOG):
+    mock = AsyncMock(return_value=(0, listing, ""))
+    with patch("tools.sdk_cli_tools._run_cli", mock):
+        args = {"prefix": prefix} if prefix else {}
+        result = run(discover_litmus_sdk_functions(FakeRequest(headers), args))
+    return json.loads(result[0].text)
+
+
+def test_env_forwards_gated_product_headers():
+    env = _build_cli_env(FakeRequest({**UNIFY_HEADERS, **CATALOG_HEADERS}))
     assert env["UNS_PASSWORD"] == "uns-pass"
+    assert env["CATALOG_TOKEN"] == "pat"
 
 
-def test_discover_hides_unify_without_credentials():
-    mock = AsyncMock(return_value=(0, CATALOG, ""))
-    with patch("tools.sdk_cli_tools._run_cli", mock):
-        result = run(discover_litmus_sdk_functions(FakeRequest(EDGE_HEADERS), {}))
-    functions = json.loads(result[0].text)["functions"]
+def test_discover_hides_gated_groups_without_credentials():
+    functions = _discover(EDGE_HEADERS)["functions"]
+    assert "litmus-unify." not in functions
+    assert "litmus-data-catalog" not in functions
+    assert "litmus-edge.devicehub.ListDevices" in functions
+    assert "litmus-edge-manager.ListDevices" in functions
+
+
+def test_discover_gates_catalog_and_agent_separately():
+    functions = _discover(CATALOG_HEADERS)["functions"]
+    assert "litmus-data-catalog.ListDomains" in functions
+    assert "litmus-data-catalog.agent." not in functions
+
+
+def test_discover_hides_pre_1_1_unify_header():
+    listing = "unify\n  unify.CreateAccount(username)\nlem\n  lem.ListDevices()\n"
+    functions = _discover(EDGE_HEADERS, listing=listing)["functions"]
     assert "unify." not in functions
-    # Only the unify group goes; the groups on either side of it stay.
-    assert "le.devicehub.ListDevices" in functions
     assert "lem.ListDevices" in functions
+    assert "unify.CreateAccount" in _discover(UNIFY_HEADERS, listing=listing)["functions"]
 
 
-def test_discover_keeps_unify_when_configured():
-    mock = AsyncMock(return_value=(0, CATALOG, ""))
-    with patch("tools.sdk_cli_tools._run_cli", mock):
-        result = run(discover_litmus_sdk_functions(FakeRequest(UNIFY_HEADERS), {}))
-    functions = json.loads(result[0].text)["functions"]
-    assert "unify.CreateAccount" in functions
-
-
-def test_discover_unify_prefix_without_credentials_explains_itself():
+def test_discover_gated_prefix_without_credentials_explains_itself():
     """An empty listing would read as "no such functions", which is wrong."""
-    mock = AsyncMock(return_value=(0, "unify\n  unify.CreateAccount(username)\n", ""))
-    with patch("tools.sdk_cli_tools._run_cli", mock):
-        result = run(
-            discover_litmus_sdk_functions(
-                FakeRequest(EDGE_HEADERS), {"prefix": "unify"}
-            )
-        )
-    payload = json.loads(result[0].text)
+    listing = "litmus-unify\n  litmus-unify.CreateAccount(username)\n"
+    payload = _discover(EDGE_HEADERS, "unify", listing)
     assert payload["success"] is False
-    assert payload["error"] == "unify_not_configured"
+    assert payload["error"] == "product_not_configured"
     for header in ("UNS_URL", "UNS_USERNAME", "UNS_PASSWORD"):
         assert header in payload["message"]
 

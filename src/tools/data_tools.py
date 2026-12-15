@@ -337,7 +337,7 @@ async def _topics_from_analytics(request: Request) -> list[dict]:
     Needs Litmus Edge 4.0.x or later; older firmware rejects the call, which
     the caller sees as this source being unavailable.
     """
-    rows = await run_cli_function(request, "le.analytics.GetTopics", {}) or []
+    rows = await run_cli_function(request, "litmus-edge.analytics.GetTopics", {}) or []
     return [
         {
             "topic": row.get("Topic"),
@@ -359,7 +359,7 @@ async def _topics_from_devicehub(request: Request) -> tuple[list[dict], int, int
     while scanned < _MAX_TAG_SCAN:
         page = await run_cli_function(
             request,
-            "le.devicehub.ListAllTags",
+            "litmus-edge.devicehub.ListAllTags",
             {"limit": min(_TAG_SCAN_PAGE, _MAX_TAG_SCAN - scanned), "offset": offset},
         )
         if not isinstance(page, dict):
@@ -390,7 +390,7 @@ async def _topics_from_devicehub(request: Request) -> tuple[list[dict], int, int
 async def _topics_from_digitaltwins(request: Request) -> list[dict]:
     """Topics each digital twin instance publishes its assembled payload on."""
     instances = (
-        await run_cli_function(request, "le.digitaltwins.ListAllInstances", {}) or []
+        await run_cli_function(request, "litmus-edge.digitaltwins.ListAllInstances", {}) or []
     )
     return [
         {

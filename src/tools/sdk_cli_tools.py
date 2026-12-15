@@ -2,7 +2,7 @@
 Generic SDK fallback tools backed by the standalone `litmus-cli` Go binary.
 
 The curated tools in the other modules cover the common workflows. These
-expose the full generated SDK surface (~1250 API operations) for everything else:
+expose the full generated SDK surface (~1500 API operations) for everything else:
 
   - litmus_sdk_discover  ->  `litmus-cli list [prefix]`
   - litmus_sdk_read      ->  `litmus-cli run <dotted.path>` (read-only functions)
@@ -64,17 +64,32 @@ _FORWARDED_HEADERS = (
     "EDGE_MANAGER_DEVICE_ID",
     "VALIDATE_CERTIFICATE",
     "TIMEOUT_SECONDS",
-    # Litmus Unify. Without these the CLI's 40 unify.* functions all fail on
-    # "missing unifyURL, unifyUsername, unifyPassword", so the namespace is
-    # also hidden from litmus_sdk_discover when UNS_URL is absent.
     "UNS_URL",
     "UNS_USERNAME",
     "UNS_PASSWORD",
     "UNS_VALIDATE_CERTIFICATE",
+    "CATALOG_URL",
+    "CATALOG_TOKEN",
+    "CATALOG_VALIDATE_CERTIFICATE",
+    "CATALOG_AGENT_URL",
+    "CATALOG_AGENT_USERNAME",
+    "CATALOG_AGENT_PASSWORD",
+    "CATALOG_AGENT_VALIDATE_CERTIFICATE",
 )
 
-# Credential header that decides whether the unify.* namespace is reachable.
-_UNIFY_HEADER = "UNS_URL"
+# Catalog groups that authenticate separately from Litmus Edge: group header in
+# `litmus-cli list` -> (product title, credential headers). A group is hidden
+# from litmus_sdk_discover unless its first header is set, since every call in
+# it would fail on missing credentials. "unify" is the pre-1.1.0 header.
+_GATED_GROUPS = {
+    "litmus-unify": ("Litmus Unify", ("UNS_URL", "UNS_USERNAME", "UNS_PASSWORD")),
+    "unify": ("Litmus Unify", ("UNS_URL", "UNS_USERNAME", "UNS_PASSWORD")),
+    "litmus-data-catalog": ("Litmus Data Catalog", ("CATALOG_URL", "CATALOG_TOKEN")),
+    "litmus-data-catalog.agent": (
+        "Litmus Catalog Agent",
+        ("CATALOG_AGENT_URL", "CATALOG_AGENT_USERNAME", "CATALOG_AGENT_PASSWORD"),
+    ),
+}
 
 _LEM_BRIDGE_HEADERS = (
     "EDGE_MANAGER_URL",
@@ -378,22 +393,35 @@ async def _run_cli(argv: list, env: dict) -> tuple:
     )
 
 
-def _strip_unify(listing: str) -> str:
-    """Drop the unify.* group from a `litmus-cli list` listing.
+def _strip_unconfigured(listing: str, headers) -> tuple[str, list]:
+    """Drop gated groups whose credentials are absent from a `litmus-cli list`
+    listing: unindented group headers, each followed by indented functions.
 
-    The catalog is grouped as an unindented namespace header followed by
-    indented `  unify.Func(args)` lines, so the group ends at the next
-    unindented line. Advertising functions that cannot authenticate is worse
-    than not advertising them: a client burns a call and gets a config error
-    it has no way to act on.
+    headers: request headers. Returns (listing, (title, headers) per dropped group).
     """
-    kept, skipping = [], False
+    kept, dropped, skipping = [], [], False
     for line in listing.splitlines():
         if line and not line[0].isspace():
-            skipping = line.strip() == "unify"
+            gate = _GATED_GROUPS.get(line.strip())
+            skipping = bool(gate) and not headers.get(gate[1][0])
+            if skipping and gate not in dropped:
+                dropped.append(gate)
         if not skipping:
             kept.append(line)
-    return "\n".join(kept)
+    return "\n".join(kept), dropped
+
+
+def _not_configured_message(dropped: list) -> str:
+    parts = [
+        f"{title} needs {', '.join(names)} as connection headers"
+        for title, names in dropped
+    ]
+    return (
+        "; ".join(parts)
+        + ". These products authenticate separately from Litmus Edge, so their "
+        "functions are listed only once those headers are sent (plus the "
+        "matching *_VALIDATE_CERTIFICATE=false for a self-signed certificate)."
+    )
 
 
 async def discover_litmus_sdk_functions(
@@ -409,18 +437,12 @@ async def discover_litmus_sdk_functions(
                 "sdk_discover_failed", (stderr or stdout).strip()
             )
         logger.info(f"litmus-cli list {prefix or '(all)'} succeeded")
-        listing = stdout.strip()
-        if not request.headers.get(_UNIFY_HEADER):
-            listing = _strip_unify(listing).strip()
-            if not listing:
-                # Asked for unify.* specifically, with no Unify connection.
-                return format_error_response(
-                    "unify_not_configured",
-                    "The unify.* namespace needs a Litmus Unify connection: send "
-                    "UNS_URL, UNS_USERNAME and UNS_PASSWORD as connection "
-                    "headers (plus UNS_VALIDATE_CERTIFICATE=false for a "
-                    "self-signed certificate). No other namespace requires them.",
-                )
+        listing, dropped = _strip_unconfigured(stdout.strip(), request.headers)
+        listing = listing.strip()
+        if not listing and dropped:
+            return format_error_response(
+                "product_not_configured", _not_configured_message(dropped)
+            )
         return format_success_response({"prefix": prefix or None, "functions": listing})
     except McpError:
         raise
@@ -442,6 +464,9 @@ _READ_VERBS = (
     "Find",
     "Query",
     "Count",
+    "Scroll",
+    "Autocomplete",
+    "KG",
 )
 
 
@@ -462,7 +487,7 @@ def _require_function(arguments: dict) -> str:
                 code=INVALID_PARAMS,
                 message=(
                     "'function' parameter is required: a dotted path exactly as "
-                    "returned by litmus_sdk_discover (e.g. 'le.devicehub.ListDevices')"
+                    "returned by litmus_sdk_discover (e.g. 'litmus-edge.devicehub.ListDevices')"
                 ),
             )
         )
@@ -588,20 +613,23 @@ TOOLS = [
         "name": "litmus_sdk_discover",
         "category": "sdk.fallback",
         "description": (
-            "Browses the full Litmus SDK / litmus-cli function catalog (~1250 API "
+            "Browses the full Litmus SDK / litmus-cli function catalog (~1500 API "
             "operations). Use this for any request phrased in terms of the SDK, "
             "the CLI, litmus-cli, or a Litmus function or endpoint that the "
             "dedicated tools do not cover; those names all refer to this same "
-            "catalog. Litmus "
-            "Edge packages live under the 'le.' prefix (le.devicehub, le.analytics, "
-            "le.digitaltwins, le.flows, le.integrations, le.marketplace, le.opc, "
-            "le.system); lem.* and unify.* are top-level, and unify.* is listed "
-            "only when the connection carries UNS_URL / UNS_USERNAME / "
-            "UNS_PASSWORD, since it cannot authenticate without them. Use this "
-            "ONLY when no "
+            "catalog. Paths start with the product name: litmus-edge.* (devicehub, "
+            "analytics, digitaltwins, flows, integrations, marketplace, opc, "
+            "system), litmus-edge-manager.* (and litmus-edge-manager.admin), "
+            "litmus-unify.*, litmus-data-catalog.* and litmus-data-catalog.agent.*. "
+            "The short names le, lem, unify and ldc are accepted as prefixes too. "
+            "Litmus Unify, Data Catalog and Catalog Agent functions are listed "
+            "only when the connection carries their credentials (UNS_URL, "
+            "CATALOG_URL, CATALOG_AGENT_URL and the matching sign-in headers), "
+            "since they cannot authenticate without them. Use this ONLY when no "
             "dedicated tool covers the operation, to find a function for "
             "litmus_sdk_read or litmus_sdk_write. Optionally pass a dotted-path "
-            "prefix (e.g. 'le.integrations' or 'lem.Get') to narrow the listing. "
+            "prefix (e.g. 'litmus-edge.integrations' or 'litmus-edge-manager.Get') "
+            "to narrow the listing. "
             "Returned dotted paths and parameter names are exactly what "
             "litmus_sdk_read and litmus_sdk_write expect; do not guess paths that "
             "this tool did not return. SDK reference: "
@@ -614,7 +642,8 @@ TOOLS = [
                     "type": "string",
                     "description": (
                         "Optional dotted-path prefix to filter the catalog "
-                        "(e.g. 'le.devicehub', 'le.integrations', 'lem.Get')"
+                        "(e.g. 'litmus-edge.devicehub', 'litmus-data-catalog', "
+                        "'litmus-edge-manager.Get')"
                     ),
                 },
             },
@@ -635,7 +664,8 @@ TOOLS = [
             "CLI command, or litmus-cli (SDK reference: "
             "https://docs.litmus.io/litmus-mcp-server). Only functions whose final "
             "path segment starts with Get, List, Browse, Describe, Read, Search, "
-            "Find, Query, or Count are accepted; anything else is rejected and "
+            "Find, Query, Count, Scroll, Autocomplete, or KG are accepted; "
+            "anything else is rejected and "
             "must go through litmus_sdk_write. Use ONLY when no dedicated tool "
             "covers the operation, with a path returned by litmus_sdk_discover."
         ),
@@ -646,7 +676,7 @@ TOOLS = [
                     "type": "string",
                     "description": (
                         "Dotted read-only function path exactly as returned by "
-                        "litmus_sdk_discover (e.g. 'le.devicehub.ListDevices')"
+                        "litmus_sdk_discover (e.g. 'litmus-edge.devicehub.ListDevices')"
                     ),
                 },
                 "args": {
@@ -689,7 +719,7 @@ TOOLS = [
                     "type": "string",
                     "description": (
                         "Dotted state-changing function path exactly as returned "
-                        "by litmus_sdk_discover (e.g. 'le.devicehub.DeleteDevice')"
+                        "by litmus_sdk_discover (e.g. 'litmus-edge.devicehub.DeleteDevice')"
                     ),
                 },
                 "args": {

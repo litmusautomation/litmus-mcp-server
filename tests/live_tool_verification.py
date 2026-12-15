@@ -153,7 +153,7 @@ async def verify_devicehub():
             {"device_name": SCRATCH, "tag_name": "verify_tag"},
         )
         await sdk_write(
-            "le.devicehub.DeleteDevicesByIDs", {"ids": [state["scratch_device_id"]]}
+            "litmus-edge.devicehub.DeleteDevicesByIDs", {"ids": [state["scratch_device_id"]]}
         )
 
     await step(
@@ -294,9 +294,9 @@ async def verify_digitaltwins():
 
     if state.get("instance_id"):
         await sdk_write(
-            "le.digitaltwins.DeleteInstance", {"instanceID": state["instance_id"]}
+            "litmus-edge.digitaltwins.DeleteInstance", {"instanceID": state["instance_id"]}
         )
-    await sdk_write("le.digitaltwins.DeleteModel", {"modelID": model_id})
+    await sdk_write("litmus-edge.digitaltwins.DeleteModel", {"modelID": model_id})
 
 
 async def verify_system():
@@ -351,7 +351,7 @@ async def verify_system():
         )
         if cid:
             await sdk_write(
-                "le.marketplace.RemoveContainers", {"containerIDs": [cid]}
+                "litmus-edge.marketplace.RemoveContainers", {"containerIDs": [cid]}
             )
         else:
             record("run_docker_container_on_litmusedge", "cleanup", False,
@@ -363,11 +363,11 @@ async def verify_sdk_cli():
     await step("litmus_sdk_discover", "discover le.system", {"prefix": "le.system"})
     await step(
         "litmus_sdk_read", "GetVersion",
-        {"function": "le.system.GetVersion"},
+        {"function": "litmus-edge.system.GetVersion"},
     )
     await step(
         "litmus_sdk_write", "refuses without approval",
-        {"function": "le.devicehub.DeleteDevice", "args": {}, "user_approved": False},
+        {"function": "litmus-edge.devicehub.DeleteDevice", "args": {}, "user_approved": False},
         expect_error=True,
     )
 

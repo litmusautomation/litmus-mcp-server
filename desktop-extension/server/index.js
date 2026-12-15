@@ -31,12 +31,17 @@ const HEADER_VARS = [
   "INFLUX_DB_NAME",
   "INFLUX_USERNAME",
   "INFLUX_PASSWORD",
-  // Litmus Unify authenticates separately from Litmus Edge. Without these the
-  // server hides the unify.* namespace from discovery rather than advertising
-  // functions that cannot authenticate.
+  // Unify, Data Catalog and Catalog Agent authenticate separately from Litmus
+  // Edge. Without these the server hides their functions from discovery rather
+  // than advertising functions that cannot authenticate.
   "UNS_URL",
   "UNS_USERNAME",
   "UNS_PASSWORD",
+  "CATALOG_URL",
+  "CATALOG_TOKEN",
+  "CATALOG_AGENT_URL",
+  "CATALOG_AGENT_USERNAME",
+  "CATALOG_AGENT_PASSWORD",
   "VALIDATE_CERTIFICATE",
 ];
 
@@ -49,6 +54,8 @@ const SECRET_VARS = [
   "NATS_PASSWORD",
   "INFLUX_PASSWORD",
   "UNS_PASSWORD",
+  "CATALOG_TOKEN",
+  "CATALOG_AGENT_PASSWORD",
 ];
 
 const REDACTED = "[redacted]";
@@ -63,6 +70,21 @@ const GROUPED_VARS = [
       ["UNS_URL", "Litmus Unify URL"],
       ["UNS_USERNAME", "Litmus Unify Username"],
       ["UNS_PASSWORD", "Litmus Unify Password"],
+    ],
+  },
+  {
+    label: "Litmus Data Catalog",
+    names: [
+      ["CATALOG_URL", "Litmus Data Catalog URL"],
+      ["CATALOG_TOKEN", "Litmus Data Catalog Access Token"],
+    ],
+  },
+  {
+    label: "Litmus Catalog Agent",
+    names: [
+      ["CATALOG_AGENT_URL", "Litmus Catalog Agent URL"],
+      ["CATALOG_AGENT_USERNAME", "Litmus Catalog Agent Username"],
+      ["CATALOG_AGENT_PASSWORD", "Litmus Catalog Agent Password"],
     ],
   },
 ];
