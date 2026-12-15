@@ -152,9 +152,9 @@ def test_create_device_success():
     driver = {"ID": "drv-1", "Name": "ModbusTCP", "Properties": []}
 
     async def fake_cli(request, function, args):
-        if function == "le.devicehub.ListDrivers":
+        if function == "litmus-edge.devicehub.ListDrivers":
             return [driver]
-        assert function == "le.devicehub.CreateDefaultDevice"
+        assert function == "litmus-edge.devicehub.CreateDefaultDevice"
         # The driver JSON from ListDrivers must be passed through verbatim
         assert args == {"driver": driver, "name": "NewDevice", "params": {}}
         return {"ID": "dev-1", "Name": "NewDevice", "Description": ""}
@@ -196,7 +196,7 @@ def test_create_device_invalid_driver():
     """Unknown driver raises McpError with available drivers listed."""
 
     async def fake_cli(request, function, args):
-        assert function == "le.devicehub.ListDrivers"
+        assert function == "litmus-edge.devicehub.ListDrivers"
         return [{"ID": "drv-1", "Name": "ModbusTCP"}]
 
     with patch.object(devicehub_tools, "run_cli_function", side_effect=fake_cli):

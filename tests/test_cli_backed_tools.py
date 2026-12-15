@@ -67,7 +67,7 @@ def test_static_attributes_by_instance_id_calls_cli():
     assert data["count"] == 1
     assert data["instance_id"] == "inst-2"
     mock.assert_awaited_once()
-    assert mock.await_args.args[1] == "le.digitaltwins.ListStaticAttributes"
+    assert mock.await_args.args[1] == "litmus-edge.digitaltwins.ListStaticAttributes"
     assert mock.await_args.args[2] == {"instanceID": "inst-2"}
 
 
@@ -78,15 +78,15 @@ def test_static_attributes_by_model_id_uses_model_arg():
             _run(list_static_attributes_tool(_make_request(), {"model_id": "model-1"}))
         )
     assert data["success"] is True
-    assert mock.await_args.args[1] == "le.digitaltwins.ListStaticAttributes"
+    assert mock.await_args.args[1] == "litmus-edge.digitaltwins.ListStaticAttributes"
     assert mock.await_args.args[2] == {"modelID": "model-1"}
 
 
 def test_attributes_instance_name_is_resolved_to_id():
     async def fake_cli(request, function, args):
-        if function == "le.digitaltwins.ListAllInstances":
+        if function == "litmus-edge.digitaltwins.ListAllInstances":
             return INSTANCES
-        assert function == "le.digitaltwins.ListDynamicAttributes"
+        assert function == "litmus-edge.digitaltwins.ListDynamicAttributes"
         assert args == {"instanceID": "inst-2"}
         return [{"ID": "d1", "Name": "temperature"}]
 
@@ -105,7 +105,7 @@ def test_attributes_instance_name_is_resolved_to_id():
 
 def test_attributes_unknown_instance_name_lists_available():
     async def fake_cli(request, function, args):
-        assert function == "le.digitaltwins.ListAllInstances"
+        assert function == "litmus-edge.digitaltwins.ListAllInstances"
         return INSTANCES
 
     with patch.object(dt_tools, "run_cli_function", side_effect=fake_cli):
@@ -124,7 +124,7 @@ def test_attributes_all_instances_fans_out_over_every_twin():
 
     async def fake_cli(request, function, args):
         calls.append((function, args))
-        if function == "le.digitaltwins.ListAllInstances":
+        if function == "litmus-edge.digitaltwins.ListAllInstances":
             return INSTANCES
         return [{"ID": f"attr-{args['instanceID']}", "Key": "k", "Value": "v"}]
 
@@ -141,7 +141,7 @@ def test_attributes_all_instances_fans_out_over_every_twin():
     queried = {
         args["instanceID"]
         for function, args in calls
-        if function == "le.digitaltwins.ListStaticAttributes"
+        if function == "litmus-edge.digitaltwins.ListStaticAttributes"
     }
     assert queried == {"inst-1", "inst-2"}
     names = {e["instance_name"] for e in data["instances"]}
@@ -150,7 +150,7 @@ def test_attributes_all_instances_fans_out_over_every_twin():
 
 def test_attributes_all_instances_reports_per_instance_error():
     async def fake_cli(request, function, args):
-        if function == "le.digitaltwins.ListAllInstances":
+        if function == "litmus-edge.digitaltwins.ListAllInstances":
             return INSTANCES
         if args["instanceID"] == "inst-1":
             raise CLIFunctionError(function, "edge exploded")
@@ -196,7 +196,7 @@ def test_transformations_via_cli():
         )
     assert data["success"] is True
     assert data["count"] == 1
-    assert mock.await_args.args[1] == "le.digitaltwins.ListTransformations"
+    assert mock.await_args.args[1] == "litmus-edge.digitaltwins.ListTransformations"
     assert mock.await_args.args[2] == {"modelID": "model-1"}
 
 
@@ -242,7 +242,7 @@ def test_tag_status_reads_the_paginated_response_shape(mock_find, mock_conn):
     mock_find.return_value = device
 
     async def fake_cli(request, function, args):
-        if function == "le.devicehub.ListDeviceTags":
+        if function == "litmus-edge.devicehub.ListDeviceTags":
             return DEVICE_TAGS
         return [{"ID": "tag-1", "State": "Failed"}]
 
@@ -264,10 +264,10 @@ def test_get_tag_status_via_cli(mock_find, mock_conn):
     mock_find.return_value = device
 
     async def fake_cli(request, function, args):
-        if function == "le.devicehub.ListDeviceTags":
+        if function == "litmus-edge.devicehub.ListDeviceTags":
             assert args["deviceID"] == "dev-1"
             return DEVICE_TAGS
-        assert function == "le.devicehub.TagStatus"
+        assert function == "litmus-edge.devicehub.TagStatus"
         assert set(args["tagIDs"]) == {"tag-1", "tag-2"}
         return TAG_STATES
 
@@ -291,7 +291,7 @@ def test_get_tag_status_single_tag_filter(mock_find, mock_conn):
     mock_find.return_value = device
 
     async def fake_cli(request, function, args):
-        return DEVICE_TAGS if function == "le.devicehub.ListDeviceTags" else TAG_STATES
+        return DEVICE_TAGS if function == "litmus-edge.devicehub.ListDeviceTags" else TAG_STATES
 
     with patch.object(dh_tools, "run_cli_function", side_effect=fake_cli):
         data = _parse(
@@ -314,12 +314,12 @@ def test_get_all_tags_status_covers_every_device_and_surfaces_errors():
     ]
 
     async def fake_cli(request, function, args):
-        if function == "le.devicehub.ListDevices":
+        if function == "litmus-edge.devicehub.ListDevices":
             return devices
         device_id = args["deviceID"]
         if device_id == "dev-3":
             raise CLIFunctionError(function, "unreachable")
-        if function == "le.devicehub.ListDeviceTags":
+        if function == "litmus-edge.devicehub.ListDeviceTags":
             return {
                 "Registers": [{"ID": f"{device_id}-t", "TagName": f"{device_id}-tag"}],
                 "TotalCount": 1,
@@ -344,9 +344,9 @@ def test_get_all_tags_status_error_filter_aliases_failed_state():
     match Failed tags instead of silently matching nothing."""
 
     async def fake_cli(request, function, args):
-        if function == "le.devicehub.ListDevices":
+        if function == "litmus-edge.devicehub.ListDevices":
             return [{"ID": "dev-1", "Name": "Alpha"}]
-        if function == "le.devicehub.ListDeviceTags":
+        if function == "litmus-edge.devicehub.ListDeviceTags":
             return DEVICE_TAGS
         return [
             {"ID": "tag-1", "State": "OK"},
@@ -363,9 +363,9 @@ def test_get_all_tags_status_error_filter_aliases_failed_state():
 
 def test_get_all_tags_status_filter_all_returns_everything():
     async def fake_cli(request, function, args):
-        if function == "le.devicehub.ListDevices":
+        if function == "litmus-edge.devicehub.ListDevices":
             return [{"ID": "dev-1", "Name": "Alpha"}]
-        if function == "le.devicehub.ListDeviceTags":
+        if function == "litmus-edge.devicehub.ListDeviceTags":
             return DEVICE_TAGS
         return TAG_STATES
 

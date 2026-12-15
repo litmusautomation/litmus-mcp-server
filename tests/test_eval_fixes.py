@@ -236,9 +236,9 @@ def test_create_device_goes_through_cli_not_python_sdk():
 
     async def fake_cli(request, function, args):
         calls.append(function)
-        if function == "le.devicehub.ListDrivers":
+        if function == "litmus-edge.devicehub.ListDrivers":
             return [driver]
-        assert function == "le.devicehub.CreateDefaultDevice"
+        assert function == "litmus-edge.devicehub.CreateDefaultDevice"
         assert args["driver"] == driver
         assert args["name"] == "dev-1"
         return {"ID": "NEW-ID", "Name": "dev-1", "Description": ""}
@@ -263,8 +263,8 @@ def test_create_device_goes_through_cli_not_python_sdk():
         "description": "",
     }
     assert calls == [
-        "le.devicehub.ListDrivers",
-        "le.devicehub.CreateDefaultDevice",
+        "litmus-edge.devicehub.ListDrivers",
+        "litmus-edge.devicehub.CreateDefaultDevice",
     ]
     # The Python SDK must be completely out of the creation path.
     mock_conn.assert_not_called()

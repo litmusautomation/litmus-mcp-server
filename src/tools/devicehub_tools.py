@@ -173,7 +173,7 @@ async def create_devicehub_device(
         # serialize; the Go path takes the driver JSON verbatim and fills
         # required properties from the driver's defaults.
         driver_list = (
-            await run_cli_function(request, "le.devicehub.ListDrivers", {}) or []
+            await run_cli_function(request, "litmus-edge.devicehub.ListDrivers", {}) or []
         )
         driver_list = [d for d in driver_list if isinstance(d, dict)]
         driver_names = sorted(d.get("Name") for d in driver_list if d.get("Name"))
@@ -190,7 +190,7 @@ async def create_devicehub_device(
 
         created = await run_cli_function(
             request,
-            "le.devicehub.CreateDefaultDevice",
+            "litmus-edge.devicehub.CreateDefaultDevice",
             {"driver": requested_driver, "name": name, "params": {}},
         )
         created = created if isinstance(created, dict) else {}
@@ -985,7 +985,7 @@ async def _cli_device_tag_statuses(
     litmus-cli."""
     page = await run_cli_function(
         request,
-        "le.devicehub.ListDeviceTags",
+        "litmus-edge.devicehub.ListDeviceTags",
         {"deviceID": device_id, "limit": _TAG_LIMIT},
     )
     # ListDeviceTags answers with TagPage{Registers, TotalCount, Last}, not a
@@ -1003,7 +1003,7 @@ async def _cli_device_tag_statuses(
     states = (
         await run_cli_function(
             request,
-            "le.devicehub.TagStatus",
+            "litmus-edge.devicehub.TagStatus",
             {"deviceID": device_id, "tagIDs": list(tag_map.keys())},
         )
         or []
@@ -1077,7 +1077,7 @@ async def get_all_tags_status(request: Request, arguments: dict) -> list[TextCon
             filter_state = "FAILED"
 
         device_list = (
-            await run_cli_function(request, "le.devicehub.ListDevices", {}) or []
+            await run_cli_function(request, "litmus-edge.devicehub.ListDevices", {}) or []
         )
         device_list = [d for d in device_list if isinstance(d, dict) and d.get("ID")]
 

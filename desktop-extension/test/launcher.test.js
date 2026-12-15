@@ -227,6 +227,27 @@ test("unsubstituted Unify placeholders count as unset, not as partial config", (
   assert.equal("UNS_URL" in headers(args), false);
 });
 
+// ── Litmus Data Catalog and Catalog Agent ────────────────────────────────────
+
+test("forwards the Data Catalog headers and redacts the token", () => {
+  const sent = headers(
+    buildLaunch(env({ CATALOG_URL: "https://catalog.example.com", CATALOG_TOKEN: "pat" })).args
+  );
+  assert.equal(sent.CATALOG_URL, "https://catalog.example.com");
+  assert.equal(sent.CATALOG_TOKEN, "pat");
+  assert.ok(SECRET_VARS.includes("CATALOG_TOKEN"));
+  assert.ok(SECRET_VARS.includes("CATALOG_AGENT_PASSWORD"));
+});
+
+test("a partly configured Catalog Agent names the empty fields", () => {
+  const err = configError(
+    () => buildLaunch(env({ CATALOG_AGENT_URL: "https://agent.local" })),
+    "agent url only"
+  );
+  assert.match(err.message, /Litmus Catalog Agent is partly configured/);
+  assert.match(err.message, /Litmus Catalog Agent Username/);
+});
+
 // Claude Desktop runs extensions on its embedded Node, so process.execPath is
 // the Claude Desktop executable, and that executable ships with Electron's
 // runAsNode fuse disabled. Exec'ing it with a script path launched a second

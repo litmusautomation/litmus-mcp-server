@@ -478,7 +478,7 @@ Notes:
 |                           | `lem_get_system_time`                  | LEM server clock; useful when comparing edge timestamps. |
 | **LEM Bridge** ***        | `lem_bridge_list_devicehub_devices`    | List devicehub devices on a specific edge by tunneling through LEM (no active-instance switch). |
 |                           | `lem_bridge_get_le_info`               | Identity info (friendly name, cloud activation) for an edge via the LEM bridge. |
-| **SDK Fallback (CLI)** ****| `litmus_sdk_discover`                 | Browse the full generated SDK catalog (~1250 API operations) by dotted-path prefix. |
+| **SDK Fallback (CLI)** ****| `litmus_sdk_discover`                 | Browse the full generated SDK catalog (~1500 API operations) by dotted-path prefix. |
 |                           | `litmus_sdk_read`                      | Invoke a read-only SDK function (Get/List/Browse/...) by dotted path. |
 |                           | `litmus_sdk_write`                     | Invoke a state-changing SDK function by dotted path. Approval-gated; potentially destructive. |
 
@@ -507,10 +507,14 @@ LEM tools talk to a Litmus Edge Manager (cloud) tenant rather than a single edge
 **\*\*\*\* SDK Fallback Tools Requirements:**
 `litmus_sdk_discover`, `litmus_sdk_read`, and `litmus_sdk_write` are backed by the standalone `litmus-cli` Go binary, as are the curated digital twin attribute and tag status tools. The Docker image installs it at build time, and `run.sh` installs or updates it automatically for local runs (checksum-verified into `.venv/bin`, pinned to the same version as the Docker image via the Dockerfile `ARG LITMUS_CLI_VERSION`). If the server is started without it (e.g. a bare `python src/server.py`), it self-installs the pinned release on first use: downloaded from the official releases, SHA256-verified, and cached under `~/.cache/litmus-mcp-server`. Air-gapped hosts without GitHub access should pre-install the binary instead. To use a different binary, set `LITMUS_CLI_PATH` (skips all bootstrapping), or install one from the `cli-v*` releases at https://github.com/litmusautomation/litmus-sdk-releases/releases and put it on PATH. They expose the full generated SDK surface beyond the curated tools above. Notes:
 - Connection headers are forwarded to the CLI per call; no CLI profile is read or written.
-- `litmus_sdk_read` accepts only read-only functions (final segment starting with Get, List, Browse, Describe, Read, Search, Find, Query, or Count); everything else goes through `litmus_sdk_write`.
+- Function paths start with the full product name: `litmus-edge.*`, `litmus-edge-manager.*`, `litmus-unify.*`, `litmus-data-catalog.*` and `litmus-data-catalog.agent.*`. The short names `le`, `lem`, `unify` and `ldc` are still accepted as aliases, but will be removed in a later litmus-cli release.
+- `litmus_sdk_read` accepts only read-only functions (final segment starting with Get, List, Browse, Describe, Read, Search, Find, Query, Count, Scroll, Autocomplete, or KG); everything else goes through `litmus_sdk_write`.
 - `litmus_sdk_write` can invoke destructive SDK functions (create/update/delete/restart). Every call requires explicit user approval via the `user_approved` argument, which the assistant may only set after you approve the exact function and arguments.
 - Prefer the dedicated tools above when one covers the operation.
-- The catalog's `unify.*` functions target Litmus Unify, which authenticates separately from Litmus Edge. Send `UNS_URL`, `UNS_USERNAME` and `UNS_PASSWORD` (plus `UNS_VALIDATE_CERTIFICATE: false` for a self-signed certificate) to use them. Without `UNS_URL` the namespace is hidden from `litmus_sdk_discover`, since every call would otherwise fail on missing credentials; no other namespace needs these headers.
+- Three products authenticate separately from Litmus Edge, and their functions are hidden from `litmus_sdk_discover` until the connection carries their credentials, since every call would otherwise fail:
+  - `litmus-unify.*` (Litmus Unify): `UNS_URL`, `UNS_USERNAME`, `UNS_PASSWORD`, plus `UNS_VALIDATE_CERTIFICATE: false` for a self-signed certificate.
+  - `litmus-data-catalog.*` (Litmus Data Catalog): `CATALOG_URL` and `CATALOG_TOKEN`, a personal access token from **Settings > Access Tokens** in the catalog, plus `CATALOG_VALIDATE_CERTIFICATE: false` for a self-signed certificate.
+  - `litmus-data-catalog.agent.*` (Litmus Catalog Agent): `CATALOG_AGENT_URL`, `CATALOG_AGENT_USERNAME`, `CATALOG_AGENT_PASSWORD`, plus `CATALOG_AGENT_VALIDATE_CERTIFICATE: false` for a self-signed certificate.
 - `VALIDATE_CERTIFICATE` (optional): verify TLS certificates on the LEM bridge (default `true`; see [TLS certificate verification](#tls-certificate-verification))
 
 `lem_bridge_*` tools additionally tunnel through LEM to a specific edge and require both `project_id` and `device_id` (the LEM device id, as with `lem_device_id` below) as call arguments. The Web UI's **Config -> Litmus Edge Manager** page manages multiple LEM connections and writes these headers automatically.
