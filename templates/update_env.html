@@ -442,6 +442,64 @@ loadInstances();
 
 <hr>
 
+<!-- Litmus Unify and Data Catalog -->
+<h2>Litmus Unify and Data Catalog</h2>
+<p class="config-section-hint">Optional. Each product authenticates separately from Litmus Edge; its SDK functions (litmus-unify.*, litmus-data-catalog.*, litmus-data-catalog.agent.*) are available only once its fields are filled in. Clear all of a product's fields to remove it.</p>
+
+<h3>Litmus Unify</h3>
+<div class="settings-form settings-form-grid">
+    <label>URL<input type="text" id="uns-url" value="{{ mcp_config.uns_url }}" placeholder="https://unify.example.com"></label>
+    <label>Username<input type="text" id="uns-username" value="{{ mcp_config.uns_username }}"></label>
+    <label>Password
+        <div class="settings-input-wrap">
+            <input type="password" id="uns-password" value="{{ mcp_config.uns_password }}" autocomplete="off">
+            <button type="button" class="reveal-btn" onclick="toggleReveal('uns-password', this)" aria-label="Show"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+    </label>
+    <label class="settings-checkbox" style="grid-column: 1 / -1;">
+        <input type="checkbox" id="uns-skip-cert" {% if mcp_config.uns_validate_certificate == 'false' %}checked{% endif %}>
+        Skip TLS verification (self-signed certificate)
+    </label>
+</div>
+
+<h3>Litmus Data Catalog</h3>
+<div class="settings-form settings-form-grid">
+    <label>URL<input type="text" id="catalog-url" value="{{ mcp_config.catalog_url }}" placeholder="https://catalog.example.com"></label>
+    <label>Access token (Settings > Access Tokens)
+        <div class="settings-input-wrap">
+            <input type="password" id="catalog-token" value="{{ mcp_config.catalog_token }}" autocomplete="off">
+            <button type="button" class="reveal-btn" onclick="toggleReveal('catalog-token', this)" aria-label="Show"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+    </label>
+    <label class="settings-checkbox" style="grid-column: 1 / -1;">
+        <input type="checkbox" id="catalog-skip-cert" {% if mcp_config.catalog_validate_certificate == 'false' %}checked{% endif %}>
+        Skip TLS verification (self-signed certificate)
+    </label>
+</div>
+
+<h3>Litmus Catalog Agent</h3>
+<div class="settings-form settings-form-grid">
+    <label>URL<input type="text" id="catalog-agent-url" value="{{ mcp_config.catalog_agent_url }}" placeholder="https://agent.plant1.local"></label>
+    <label>Username<input type="text" id="catalog-agent-username" value="{{ mcp_config.catalog_agent_username }}"></label>
+    <label>Password
+        <div class="settings-input-wrap">
+            <input type="password" id="catalog-agent-password" value="{{ mcp_config.catalog_agent_password }}" autocomplete="off">
+            <button type="button" class="reveal-btn" onclick="toggleReveal('catalog-agent-password', this)" aria-label="Show"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+    </label>
+    <label class="settings-checkbox" style="grid-column: 1 / -1;">
+        <input type="checkbox" id="catalog-agent-skip-cert" {% if mcp_config.catalog_agent_validate_certificate == 'false' %}checked{% endif %}>
+        Skip TLS verification (self-signed certificate)
+    </label>
+</div>
+
+<div class="settings-save-row">
+    <span class="settings-status" id="product-settings-status"></span>
+    <button type="button" class="side-button" onclick="saveProductSettings()">Save settings</button>
+</div>
+
+<hr>
+
 <!-- LEM Connections -->
 <h2>LEM Connections</h2>
 <p class="config-section-hint">Standalone connections to Litmus Edge Manager. Used by the lem_* tools. Project id and device id are not needed here, they are passed per tool call. Activating a bridge-mode edge instance temporarily overrides the active LEM connection.</p>
@@ -636,6 +694,25 @@ async function saveConnSettings() {
     await postSettings(data, 'conn-settings-status');
 }
 
+async function saveProductSettings() {
+    const val = id => document.getElementById(id).value.trim();
+    const skip = id => document.getElementById(id).checked ? 'false' : '';
+    const data = {
+        UNS_URL:                            val('uns-url'),
+        UNS_USERNAME:                       val('uns-username'),
+        UNS_PASSWORD:                       val('uns-password'),
+        UNS_VALIDATE_CERTIFICATE:           skip('uns-skip-cert'),
+        CATALOG_URL:                        val('catalog-url'),
+        CATALOG_TOKEN:                      val('catalog-token'),
+        CATALOG_VALIDATE_CERTIFICATE:       skip('catalog-skip-cert'),
+        CATALOG_AGENT_URL:                  val('catalog-agent-url'),
+        CATALOG_AGENT_USERNAME:             val('catalog-agent-username'),
+        CATALOG_AGENT_PASSWORD:             val('catalog-agent-password'),
+        CATALOG_AGENT_VALIDATE_CERTIFICATE: skip('catalog-agent-skip-cert'),
+    };
+    await postSettings(data, 'product-settings-status');
+}
+
 async function postSettings(data, statusId) {
     const status = document.getElementById(statusId);
     status.textContent = 'Saving…';
@@ -647,9 +724,9 @@ async function postSettings(data, statusId) {
             body: JSON.stringify(data),
         });
         const result = await resp.json();
-        status.textContent = result.ok ? 'Saved.' : 'Error.';
+        status.textContent = result.ok ? 'Saved.' : (result.error || 'Error.');
         status.className = 'settings-status ' + (result.ok ? 'ok' : 'err');
-        setTimeout(() => { status.textContent = ''; status.className = 'settings-status'; }, 2500);
+        if (result.ok) setTimeout(() => { status.textContent = ''; status.className = 'settings-status'; }, 2500);
     } catch (e) {
         status.textContent = 'Failed.';
         status.className = 'settings-status err';

@@ -524,6 +524,17 @@ class StdioRequestContext:
                 "INFLUX_DB_NAME": os.getenv("INFLUX_DB_NAME", ""),
                 "INFLUX_USERNAME": os.getenv("INFLUX_USERNAME", ""),
                 "INFLUX_PASSWORD": os.getenv("INFLUX_PASSWORD", ""),
+                "UNS_URL": os.getenv("UNS_URL", ""),
+                "UNS_USERNAME": os.getenv("UNS_USERNAME", ""),
+                "UNS_PASSWORD": os.getenv("UNS_PASSWORD", ""),
+                "UNS_VALIDATE_CERTIFICATE": os.getenv("UNS_VALIDATE_CERTIFICATE", ""),
+                "CATALOG_URL": os.getenv("CATALOG_URL", ""),
+                "CATALOG_TOKEN": os.getenv("CATALOG_TOKEN", ""),
+                "CATALOG_VALIDATE_CERTIFICATE": os.getenv("CATALOG_VALIDATE_CERTIFICATE", ""),
+                "CATALOG_AGENT_URL": os.getenv("CATALOG_AGENT_URL", ""),
+                "CATALOG_AGENT_USERNAME": os.getenv("CATALOG_AGENT_USERNAME", ""),
+                "CATALOG_AGENT_PASSWORD": os.getenv("CATALOG_AGENT_PASSWORD", ""),
+                "CATALOG_AGENT_VALIDATE_CERTIFICATE": os.getenv("CATALOG_AGENT_VALIDATE_CERTIFICATE", ""),
             }
         )
         self.scope = {}  # Empty scope for compatibility
