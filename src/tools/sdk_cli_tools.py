@@ -124,7 +124,7 @@ def _get_isolated_dir() -> str:
 # same release the Dockerfile pins) instead of hard-failing the CLI-backed
 # tools.
 
-_FALLBACK_CLI_VERSION = "cli-v1.0.2"  # used only when Dockerfile is absent
+_FALLBACK_CLI_VERSION = "cli-v1.1.0"  # used only when Dockerfile is absent
 
 _BOOTSTRAP_BASE_DIR = Path.home() / ".cache" / "litmus-mcp-server" / "bin"
 
