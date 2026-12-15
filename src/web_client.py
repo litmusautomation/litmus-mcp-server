@@ -4,6 +4,7 @@ import os
 import secrets
 import subprocess
 import sys
+import time
 import warnings
 from contextlib import asynccontextmanager
 
@@ -25,6 +26,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.status import HTTP_303_SEE_OTHER
 
 from client_utils import MCPClient
+from config import server_version
 from conversation import (
     clear_all_sessions,
     get_chat_log,
@@ -66,6 +68,7 @@ from env_config import (
 )
 from server import ALL_TOOLS
 from tools.resource_tools import DOCUMENTATION_RESOURCES
+from tools.sdk_cli_tools import cli_version, run_cli_function
 from utils.tls import (
     call_with_certificate_fallback,
     certificate_complaint,
@@ -295,6 +298,14 @@ async def switch_model(
     return RedirectResponse("/update-env?updated=true", status_code=HTTP_303_SEE_OTHER)
 
 
+_FIELD_LABELS = {
+    "URL": "URL",
+    "USERNAME": "Username",
+    "PASSWORD": "Password",
+    "TOKEN": "Access token",
+}
+
+
 @app.post("/api/save-settings", name="api_save_settings")
 async def api_save_settings(request: Request):
     data = await request.json()
@@ -345,12 +356,13 @@ async def api_save_settings(request: Request):
             continue
         missing = [k for k in keys if not str(data.get(k, "")).strip()]
         if missing and len(missing) < len(keys):
+            labels = [_FIELD_LABELS[k.rsplit("_", 1)[-1]] for k in missing]
             return JSONResponse(
                 {
                     "ok": False,
                     "error": (
                         f"{title} is partly configured: fill in "
-                        f"{', '.join(missing)}, or clear all of its fields."
+                        f"{' and '.join(labels)}, or clear all of its fields."
                     ),
                 },
                 status_code=400,
@@ -1124,10 +1136,114 @@ async def health_check(request: Request):
         "health.html",
         {
             "status": "ok",
-            "version": "1.0",
+            "version": server_version() or "unknown",
+            "cli_version": await cli_version() or "not installed",
             "active_page": "health",
             "edge_instances": edge_instances,
+            "products": _product_summaries(),
         },
+    )
+
+
+# slug -> (title, read-only probe that needs valid credentials)
+_PRODUCT_PROBES = {
+    "unify": ("Litmus Unify", "litmus-unify.GetVersion"),
+    "catalog": ("Litmus Data Catalog", "litmus-data-catalog.GetCurrentUser"),
+    "agent": ("Litmus Catalog Agent", "litmus-data-catalog.agent.GetCurrentUser"),
+}
+
+
+def _product_settings(title: str) -> tuple:
+    return next((keys, cert) for t, keys, cert in PRODUCT_SETTINGS if t == title)
+
+
+def _product_summaries() -> list[dict]:
+    """Per optional product: slug, title, URL and whether it is configured."""
+    out = []
+    for slug, (title, _) in _PRODUCT_PROBES.items():
+        keys, _cert = _product_settings(title)
+        out.append(
+            {
+                "slug": slug,
+                "title": title,
+                "url": os.environ.get(keys[0], ""),
+                "configured": all(os.environ.get(k) for k in keys),
+            }
+        )
+    return out
+
+
+def _probe_detail(result) -> str:
+    """Short human-readable identity or version from a probe result."""
+    if isinstance(result, dict):
+        user = result.get("user") if isinstance(result.get("user"), dict) else result
+        for key in ("version", "Version", "displayName", "name", "username", "email"):
+            value = user.get(key) if isinstance(user, dict) else None
+            if isinstance(value, str) and value:
+                return value
+    return ""
+
+
+_ERROR_HINTS = (
+    (("no such host", "name resolution", "nodename nor servname"), "Host not found. Check the URL."),
+    (("connection refused",), "Connection refused. Check the URL and port."),
+    (("certificate", "x509", "tls:"), "TLS certificate rejected. For a self-signed certificate, tick Skip TLS verification."),
+    (("401", "403", "unauthorized", "forbidden", "invalid token", "invalid credentials", "authentication"), "Credentials rejected. Check the username, password or token."),
+    (("timeout", "timed out", "deadline exceeded"), "Timed out. Check that the host is reachable."),
+)
+
+
+def _friendly_error(raw: str) -> str:
+    """Short, actionable message for a failed probe; raw: CLI error text."""
+    low = raw.lower()
+    for needles, hint in _ERROR_HINTS:
+        if any(n in low for n in needles):
+            return hint
+    line = raw.strip().splitlines()[-1] if raw.strip() else "Check failed."
+    while line.lower().startswith("error: "):
+        line = line[7:]
+    return line[:200]
+
+
+class _EnvHeaders:
+    """Request stand-in whose headers are the current environment."""
+
+    def __init__(self, keys):
+        self.headers = {k: v for k in keys if (v := os.environ.get(k, ""))}
+
+
+@app.get("/api/product-health", name="api_product_health")
+async def api_product_health(product: str):
+    """Check one optional product's credentials with a read-only CLI call.
+
+    product: unify, catalog or agent. Returns status ok, error or not_configured.
+    """
+    mcp_env_loader()
+    if product not in _PRODUCT_PROBES:
+        return JSONResponse({"status": "error", "message": "unknown product"}, 400)
+    title, probe = _PRODUCT_PROBES[product]
+    keys, cert = _product_settings(title)
+    missing = [k for k in keys if not os.environ.get(k)]
+    if missing:
+        return JSONResponse(
+            {"status": "not_configured", "title": title, "missing": missing}
+        )
+    request = _EnvHeaders((*keys, cert, "VALIDATE_CERTIFICATE", "TIMEOUT_SECONDS"))
+    started = time.monotonic()
+    try:
+        result = await run_cli_function(request, probe, {})
+    except Exception as e:
+        return JSONResponse(
+            {"status": "error", "title": title, "message": _friendly_error(str(e))}
+        )
+    return JSONResponse(
+        {
+            "status": "ok",
+            "title": title,
+            "url": os.environ.get(keys[0], ""),
+            "detail": _probe_detail(result),
+            "latency_ms": int((time.monotonic() - started) * 1000),
+        }
     )
 
 

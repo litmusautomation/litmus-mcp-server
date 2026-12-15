@@ -106,6 +106,13 @@ h2 {
     color: #374b47;
 }
 
+h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 20px 0 10px;
+    color: #374b47;
+}
+
 /* ── Card container (all non-chat pages) ──────────────────────────────────── */
 .container {
     background: #fff;
@@ -658,6 +665,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
     font-size: 13px; font-weight: 400; color: #4d6b65; margin-right: auto;
     flex-direction: row; }
 .settings-checkbox input[type=checkbox] { width: auto; margin: 0; }
+.settings-form label.settings-checkbox { flex-direction: row; font-weight: 400; color: #4d6b65; }
 
 /* ── Right panel body (used inside .config-right-panel) ──────────────────── */
 .config-panel-body { padding: 16px; }
@@ -1565,7 +1573,7 @@ button.clear-chat-btn:hover {
 .edge-grid-card {
     display: flex;
     flex-direction: column;
-    min-height: 420px;
+    flex: 1;
     overflow: hidden;
     margin-top: 0;
     padding: 0;
@@ -1850,3 +1858,21 @@ button.clear-chat-btn:hover {
     .side-panels, .config-right-panel, .panel-resizer { display: none; }
     .container, .chat-shell { grid-column: 1; }
 }
+
+.product-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #4fb896;
+    background: #e8f7f2;
+    border: 1px solid #b6e4d3;
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+.product-badge.off { color: #8fa59f; background: #f2f5f4; border-color: #dde5e2; }
+.product-test-btn { margin-left: 8px; padding: 2px 10px; font-size: 12px; vertical-align: middle; }
+h3 .settings-status { margin-left: 6px; font-weight: 400; }
+.product-grid { grid-template-columns: repeat(3, 1fr); }
+.product-grid .edge-card-body { overflow-wrap: anywhere; }

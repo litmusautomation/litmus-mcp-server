@@ -18,9 +18,14 @@
         <span class="status-label">Version</span>
         <span>{{ version }}</span>
     </p>
+    <p>
+        <span class="status-label">litmus-cli</span>
+        <span>{{ cli_version }}</span>
+    </p>
 </div>
 
-<div style="margin-top: 28px;">
+<h2 style="margin-top: 28px;">Litmus Edge Instances</h2>
+<div>
 {% if edge_instances %}
 <div class="edge-grid">
   {% for inst in edge_instances %}
@@ -34,7 +39,7 @@
           <div class="edge-card-body" id="edge-card-{{ inst.index }}">
               <p>
                   <span class="status-label">Status</span>
-                  <span id="edge-status-{{ inst.index }}" style="color:#9ab8b0;">No data — click Refresh</span>
+                  <span id="edge-status-{{ inst.index }}" style="color:#9ab8b0;">No data, click Refresh</span>
               </p>
           </div>
       </div>
@@ -46,6 +51,67 @@
       <a href="/update-env" style="color:#1a7a56;">Add one in Config →</a></p>
 {% endif %}
 </div>
+
+<h2 style="margin-top: 28px;">Litmus Unify and Data Catalog</h2>
+<div class="edge-grid product-grid">
+  {% for p in products %}
+  <div class="edge-grid-item">
+      <div class="status-card edge-grid-card">
+          <div class="edge-card-header">
+              <h2 class="edge-card-title">{{ p.title }}</h2>
+              {% if p.configured %}
+              <button type="button" class="side-button" id="product-btn-{{ p.slug }}"
+                      onclick="refreshProduct('{{ p.slug }}')">Refresh</button>
+              {% endif %}
+          </div>
+          <div class="edge-card-body" id="product-card-{{ p.slug }}">
+              {% if p.configured %}
+              <p><span class="status-label">URL</span><span>{{ p.url }}</span></p>
+              <p><span class="status-label">Status</span>
+                 <span id="product-status-{{ p.slug }}" style="color:#9ab8b0;">No data, click Refresh</span></p>
+              {% else %}
+              <p><span class="status-label">Status</span><span style="color:#8fa59f;">Not configured</span></p>
+              <p style="font-size:13px;"><a href="/update-env" style="color:#1a7a56;">Add it in Config</a></p>
+              {% endif %}
+          </div>
+      </div>
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+(function () {
+    function escHtml(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    window.refreshProduct = async function refreshProduct(slug) {
+        const btn = document.getElementById('product-btn-' + slug);
+        const statusEl = document.getElementById('product-status-' + slug);
+        if (btn) { btn.disabled = true; btn.textContent = 'Checking...'; }
+        statusEl.className = ''; statusEl.style.color = '#9ab8b0'; statusEl.textContent = 'Checking...';
+        let data;
+        try {
+            data = await (await fetch('/api/product-health?product=' + slug)).json();
+        } catch (_) {
+            data = { status: 'error', message: 'request failed' };
+        }
+        statusEl.style.color = '';
+        if (data.status === 'ok') {
+            statusEl.className = 'status-ok';
+            statusEl.innerHTML = 'Connected' + (data.detail ? ` <span class="svc-meta">${escHtml(data.detail)}</span>` : '')
+                + ` <span class="svc-meta">${data.latency_ms} ms</span>`;
+        } else if (data.status === 'not_configured') {
+            statusEl.className = 'status-error';
+            statusEl.textContent = 'Not configured: missing ' + (data.missing || []).join(', ');
+        } else {
+            statusEl.className = 'status-error';
+            statusEl.textContent = 'Error: ' + (data.message || 'unknown');
+        }
+        if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; }
+    };
+})();
+</script>
 
 <script>
 (function () {
