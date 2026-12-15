@@ -393,6 +393,17 @@ async def _run_cli(argv: list, env: dict) -> tuple:
     )
 
 
+async def cli_version() -> str | None:
+    """Version of the litmus-cli binary in use, e.g. 'v1.1.0'; None if unavailable."""
+    try:
+        returncode, stdout, _ = await _run_cli(["--version"], {})
+    except Exception:
+        return None
+    first = stdout.strip().splitlines()[0] if stdout.strip() else ""
+    parts = first.split()
+    return parts[1] if returncode == 0 and len(parts) > 1 else None
+
+
 def _strip_unconfigured(listing: str, headers) -> tuple[str, list]:
     """Drop gated groups whose credentials are absent from a `litmus-cli list`
     listing: unindented group headers, each followed by indented functions.

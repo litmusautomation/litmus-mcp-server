@@ -446,7 +446,11 @@ loadInstances();
 <h2>Litmus Unify and Data Catalog</h2>
 <p class="config-section-hint">Optional. Each product authenticates separately from Litmus Edge; its SDK functions (litmus-unify.*, litmus-data-catalog.*, litmus-data-catalog.agent.*) are available only once its fields are filled in. Clear all of a product's fields to remove it.</p>
 
-<h3>Litmus Unify</h3>
+<h3>Litmus Unify
+    {% if mcp_config.uns_url and mcp_config.uns_username and mcp_config.uns_password %}<span class="product-badge">Configured</span>{% else %}<span class="product-badge off">Not configured</span>{% endif %}
+    <button type="button" class="side-button product-test-btn" id="test-btn-unify" onclick="testProduct('unify')"{% if not (mcp_config.uns_url and mcp_config.uns_username and mcp_config.uns_password) %} disabled title="Save its settings first"{% endif %}>Test</button>
+    <span class="settings-status" id="test-status-unify"></span>
+</h3>
 <div class="settings-form settings-form-grid">
     <label>URL<input type="text" id="uns-url" value="{{ mcp_config.uns_url }}" placeholder="https://unify.example.com"></label>
     <label>Username<input type="text" id="uns-username" value="{{ mcp_config.uns_username }}"></label>
@@ -462,7 +466,11 @@ loadInstances();
     </label>
 </div>
 
-<h3>Litmus Data Catalog</h3>
+<h3>Litmus Data Catalog
+    {% if mcp_config.catalog_url and mcp_config.catalog_token %}<span class="product-badge">Configured</span>{% else %}<span class="product-badge off">Not configured</span>{% endif %}
+    <button type="button" class="side-button product-test-btn" id="test-btn-catalog" onclick="testProduct('catalog')"{% if not (mcp_config.catalog_url and mcp_config.catalog_token) %} disabled title="Save its settings first"{% endif %}>Test</button>
+    <span class="settings-status" id="test-status-catalog"></span>
+</h3>
 <div class="settings-form settings-form-grid">
     <label>URL<input type="text" id="catalog-url" value="{{ mcp_config.catalog_url }}" placeholder="https://catalog.example.com"></label>
     <label>Access token (Settings > Access Tokens)
@@ -477,7 +485,11 @@ loadInstances();
     </label>
 </div>
 
-<h3>Litmus Catalog Agent</h3>
+<h3>Litmus Catalog Agent
+    {% if mcp_config.catalog_agent_url and mcp_config.catalog_agent_username and mcp_config.catalog_agent_password %}<span class="product-badge">Configured</span>{% else %}<span class="product-badge off">Not configured</span>{% endif %}
+    <button type="button" class="side-button product-test-btn" id="test-btn-agent" onclick="testProduct('agent')"{% if not (mcp_config.catalog_agent_url and mcp_config.catalog_agent_username and mcp_config.catalog_agent_password) %} disabled title="Save its settings first"{% endif %}>Test</button>
+    <span class="settings-status" id="test-status-agent"></span>
+</h3>
 <div class="settings-form settings-form-grid">
     <label>URL<input type="text" id="catalog-agent-url" value="{{ mcp_config.catalog_agent_url }}" placeholder="https://agent.plant1.local"></label>
     <label>Username<input type="text" id="catalog-agent-username" value="{{ mcp_config.catalog_agent_username }}"></label>
@@ -694,6 +706,30 @@ async function saveConnSettings() {
     await postSettings(data, 'conn-settings-status');
 }
 
+async function testProduct(slug) {
+    const btn = document.getElementById('test-btn-' + slug);
+    const status = document.getElementById('test-status-' + slug);
+    btn.disabled = true;
+    status.className = 'settings-status';
+    status.textContent = 'Testing...';
+    try {
+        const d = await (await fetch('/api/product-health?product=' + slug)).json();
+        if (d.status === 'ok') {
+            status.className = 'settings-status ok';
+            status.textContent = 'Connected' + (d.detail ? ' (' + d.detail + ')' : '');
+        } else {
+            status.className = 'settings-status err';
+            status.textContent = d.status === 'not_configured'
+                ? 'Save its settings first.'
+                : (d.message || 'Failed.');
+        }
+    } catch (e) {
+        status.className = 'settings-status err';
+        status.textContent = 'Failed.';
+    }
+    btn.disabled = false;
+}
+
 async function saveProductSettings() {
     const val = id => document.getElementById(id).value.trim();
     const skip = id => document.getElementById(id).checked ? 'false' : '';
@@ -710,7 +746,7 @@ async function saveProductSettings() {
         CATALOG_AGENT_PASSWORD:             val('catalog-agent-password'),
         CATALOG_AGENT_VALIDATE_CERTIFICATE: skip('catalog-agent-skip-cert'),
     };
-    await postSettings(data, 'product-settings-status');
+    if (await postSettings(data, 'product-settings-status')) setTimeout(() => location.reload(), 800);
 }
 
 async function postSettings(data, statusId) {
@@ -727,6 +763,7 @@ async function postSettings(data, statusId) {
         status.textContent = result.ok ? 'Saved.' : (result.error || 'Error.');
         status.className = 'settings-status ' + (result.ok ? 'ok' : 'err');
         if (result.ok) setTimeout(() => { status.textContent = ''; status.className = 'settings-status'; }, 2500);
+        return result.ok;
     } catch (e) {
         status.textContent = 'Failed.';
         status.className = 'settings-status err';

@@ -50,7 +50,7 @@ def _save(monkeypatch, payload):
 def test_save_rejects_partly_configured_product(monkeypatch):
     resp, written, _ = _save(monkeypatch, {"CATALOG_URL": "https://c", "CATALOG_TOKEN": ""})
     assert resp.status_code == 400
-    assert "CATALOG_TOKEN" in resp.json()["error"]
+    assert "fill in Access token" in resp.json()["error"]
     assert written == {}
 
 
@@ -77,9 +77,17 @@ def test_client_config_and_stdio_include_product_credentials(monkeypatch):
 
     from server import StdioRequestContext
 
+    monkeypatch.setattr(web_client, "mcp_env_loader", lambda: None)
+    for key in web_client.PRODUCT_SETTINGS_KEYS:
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("CATALOG_URL", "https://c")
     monkeypatch.setenv("CATALOG_TOKEN", "pat")
-    monkeypatch.delenv("UNS_URL", raising=False)
     cfg = TestClient(web_client.app).get("/api/mcp-client-config").json()
     assert cfg["product_headers"] == {"CATALOG_TOKEN": "pat", "CATALOG_URL": "https://c"}
     assert StdioRequestContext().headers.get("CATALOG_TOKEN") == "pat"
+
+
+def test_probe_errors_are_short_and_actionable():
+    raw = 'Error: litmus: request POST https://x/api/graphql failed: dial tcp: lookup x: no such host'
+    assert web_client._friendly_error(raw) == "Host not found. Check the URL."
+    assert web_client._friendly_error("Error: Error: odd failure") == "odd failure"
