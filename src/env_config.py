@@ -66,6 +66,30 @@ SAVE_SETTINGS_ALLOWED_KEYS = frozenset(
     }
 )
 
+# Optional products saved as a group from the config page: (title, credential
+# keys, certificate override key). Emptying every credential clears the group.
+PRODUCT_SETTINGS = (
+    (
+        "Litmus Unify",
+        ("UNS_URL", "UNS_USERNAME", "UNS_PASSWORD"),
+        "UNS_VALIDATE_CERTIFICATE",
+    ),
+    (
+        "Litmus Data Catalog",
+        ("CATALOG_URL", "CATALOG_TOKEN"),
+        "CATALOG_VALIDATE_CERTIFICATE",
+    ),
+    (
+        "Litmus Catalog Agent",
+        ("CATALOG_AGENT_URL", "CATALOG_AGENT_USERNAME", "CATALOG_AGENT_PASSWORD"),
+        "CATALOG_AGENT_VALIDATE_CERTIFICATE",
+    ),
+)
+PRODUCT_SETTINGS_KEYS = frozenset(
+    k for _, keys, cert in PRODUCT_SETTINGS for k in (*keys, cert)
+)
+SAVE_SETTINGS_ALLOWED_KEYS = SAVE_SETTINGS_ALLOWED_KEYS | PRODUCT_SETTINGS_KEYS
+
 
 # ── .env I/O ────────────────────────────────────────────────────────────────
 

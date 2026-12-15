@@ -34,10 +34,6 @@ def _read_client_session_timeout() -> int:
     return seconds
 
 
-_anthropic_display_name = "Claude Sonnet 4.6"
-_openai_display_name = "OpenAI GPT-4.1"
-_gemini_display_name = "Google Gemini"
-
 _CREDENTIAL_KEYS = (
     "EDGE_URL",
     "EDGE_API_CLIENT_ID",
@@ -56,6 +52,17 @@ _CREDENTIAL_KEYS = (
     "INFLUX_DB_NAME",
     "INFLUX_USERNAME",
     "INFLUX_PASSWORD",
+    "UNS_URL",
+    "UNS_USERNAME",
+    "UNS_PASSWORD",
+    "UNS_VALIDATE_CERTIFICATE",
+    "CATALOG_URL",
+    "CATALOG_TOKEN",
+    "CATALOG_VALIDATE_CERTIFICATE",
+    "CATALOG_AGENT_URL",
+    "CATALOG_AGENT_USERNAME",
+    "CATALOG_AGENT_PASSWORD",
+    "CATALOG_AGENT_VALIDATE_CERTIFICATE",
 )
 
 
@@ -187,7 +194,7 @@ class MCPClient:
         self, query: str, conversation_history=None, max_tokens: int = 4096
     ) -> str:
         self._ensure_anthropic()
-        self.model_used = _anthropic_display_name
+        self.model_used = _get_model_id("anthropic")
 
         messages = list(conversation_history) if conversation_history else []
         messages.append({"role": "user", "content": query})
@@ -268,7 +275,7 @@ class MCPClient:
         sentinel line  \\n[Tool: <name>]\\n  so the client can style them.
         """
         self._ensure_anthropic()
-        self.model_used = _anthropic_display_name
+        self.model_used = _get_model_id("anthropic")
 
         messages = list(conversation_history) if conversation_history else []
         messages.append({"role": "user", "content": query})
@@ -334,7 +341,7 @@ class MCPClient:
         """
         from google import genai
 
-        self.model_used = _gemini_display_name
+        self.model_used = _get_model_id("gemini")
         client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", ""))
 
         steps = [
@@ -422,6 +429,6 @@ class MCPClient:
                     model_settings=ModelSettings(tool_choice="auto"),
                 )
                 result = await Runner.run(starting_agent=agent, input=messages)
-                self.model_used = _openai_display_name
+                self.model_used = _get_model_id("openai")
 
         return result

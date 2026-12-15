@@ -261,6 +261,7 @@ function _mcpCfgHeaders() {
     if (_mcpCfg.influx_db_name)  h["INFLUX_DB_NAME"]   = _mcpCfg.influx_db_name;
     if (_mcpCfg.influx_username) h["INFLUX_USERNAME"]  = _mcpCfg.influx_username;
     if (_mcpCfg.influx_password) h["INFLUX_PASSWORD"]  = _mcpCfg.influx_password;
+    Object.assign(h, _mcpCfg.product_headers || {});
     return h;
 }
 

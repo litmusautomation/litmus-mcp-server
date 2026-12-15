@@ -34,3 +34,52 @@ def test_app_has_no_cors_middleware_by_default(monkeypatch):
     against reintroducing the wildcard allow_origins + allow_credentials
     combination that security reviews reject."""
     assert not _has_cors_middleware(web_client.app)
+
+
+def _save(monkeypatch, payload):
+    from fastapi.testclient import TestClient
+
+    written, removed = {}, []
+    monkeypatch.setattr(web_client, "mcp_env_updater", lambda k, v: written.update({k: v}))
+    monkeypatch.setattr(web_client, "mcp_env_remover", lambda k: removed.append(k))
+    monkeypatch.setattr(web_client, "mcp_env_loader", lambda: None)
+    resp = TestClient(web_client.app).post("/api/save-settings", json=payload)
+    return resp, written, removed
+
+
+def test_save_rejects_partly_configured_product(monkeypatch):
+    resp, written, _ = _save(monkeypatch, {"CATALOG_URL": "https://c", "CATALOG_TOKEN": ""})
+    assert resp.status_code == 400
+    assert "CATALOG_TOKEN" in resp.json()["error"]
+    assert written == {}
+
+
+def test_save_clears_emptied_product_from_env_and_process(monkeypatch):
+    monkeypatch.setenv("UNS_URL", "https://old")
+    monkeypatch.setenv("UNS_VALIDATE_CERTIFICATE", "false")
+    payload = {
+        "UNS_URL": "",
+        "UNS_USERNAME": "",
+        "UNS_PASSWORD": "",
+        "UNS_VALIDATE_CERTIFICATE": "false",
+        "CATALOG_URL": "https://c",
+        "CATALOG_TOKEN": "pat",
+    }
+    resp, written, removed = _save(monkeypatch, payload)
+    assert resp.json() == {"ok": True}
+    assert written == {"CATALOG_URL": "https://c", "CATALOG_TOKEN": "pat"}
+    assert {"UNS_URL", "UNS_VALIDATE_CERTIFICATE"} <= set(removed)
+    assert "UNS_URL" not in web_client.os.environ
+
+
+def test_client_config_and_stdio_include_product_credentials(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from server import StdioRequestContext
+
+    monkeypatch.setenv("CATALOG_URL", "https://c")
+    monkeypatch.setenv("CATALOG_TOKEN", "pat")
+    monkeypatch.delenv("UNS_URL", raising=False)
+    cfg = TestClient(web_client.app).get("/api/mcp-client-config").json()
+    assert cfg["product_headers"] == {"CATALOG_TOKEN": "pat", "CATALOG_URL": "https://c"}
+    assert StdioRequestContext().headers.get("CATALOG_TOKEN") == "pat"

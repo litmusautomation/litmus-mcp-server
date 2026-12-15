@@ -44,6 +44,8 @@ from env_config import (
     MODEL_NAME_OPENAI,
     MODEL_PREFERENCE,
     PREFERRED_MODEL_ID,
+    PRODUCT_SETTINGS,
+    PRODUCT_SETTINGS_KEYS,
     SAVE_SETTINGS_ALLOWED_KEYS,
     STATIC_DIR,
     activate_edge_instance,
@@ -338,9 +340,30 @@ async def api_save_settings(request: Request):
             )
         data[CLIENT_SESSION_TIMEOUT_SECONDS] = str(seconds)
 
+    for title, keys, cert in PRODUCT_SETTINGS:
+        if not any(k in data for k in keys):
+            continue
+        missing = [k for k in keys if not str(data.get(k, "")).strip()]
+        if missing and len(missing) < len(keys):
+            return JSONResponse(
+                {
+                    "ok": False,
+                    "error": (
+                        f"{title} is partly configured: fill in "
+                        f"{', '.join(missing)}, or clear all of its fields."
+                    ),
+                },
+                status_code=400,
+            )
+        if missing:
+            data[cert] = ""
+
     for key, value in data.items():
-        if value:  # only write non-empty values
+        if value:
             mcp_env_updater(key, value)
+        elif key in PRODUCT_SETTINGS_KEYS:
+            mcp_env_remover(key)
+            os.environ.pop(key, None)
     mcp_env_loader()
     return JSONResponse({"ok": True})
 
@@ -380,6 +403,7 @@ async def update_env_form(request: Request):
         "influx_db_name": os.environ.get("INFLUX_DB_NAME", "tsdata"),
         "influx_username": os.environ.get("INFLUX_USERNAME", ""),
         "influx_password": os.environ.get("INFLUX_PASSWORD", ""),
+        **{k.lower(): os.environ.get(k, "") for k in PRODUCT_SETTINGS_KEYS},
     }
     settings = {
         "anthropic_key": os.environ.get("ANTHROPIC_API_KEY", ""),
@@ -1079,6 +1103,11 @@ async def api_mcp_client_config(request: Request):
             "influx_db_name": os.environ.get("INFLUX_DB_NAME", "tsdata"),
             "influx_username": os.environ.get("INFLUX_USERNAME", ""),
             "influx_password": os.environ.get("INFLUX_PASSWORD", ""),
+            "product_headers": {
+                k: v
+                for k in sorted(PRODUCT_SETTINGS_KEYS)
+                if (v := os.environ.get(k, ""))
+            },
         }
     )
 
